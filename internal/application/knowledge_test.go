@@ -1,0 +1,169 @@
+package application_test
+
+import (
+	"encoding/json"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/oguzyildirim/sofra/internal/adapter/scripted"
+	"github.com/oguzyildirim/sofra/internal/uispec"
+)
+
+type kbResult struct {
+	Source              string   `json:"source"`
+	UntrustedTextFields []string `json:"untrusted_text_fields"`
+	Data                []struct {
+		ID         string   `json:"id"`
+		Title      string   `json:"title"`
+		Body       string   `json:"body"`
+		Category   string   `json:"category"`
+		Date       string   `json:"date"`
+		Authority  float64  `json:"authority"`
+		Supersedes []string `json:"supersedes"`
+	} `json:"data"`
+}
+
+func TestSearchKnowledgeReturnsDocumentsAsData(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t,
+		scripted.Tools(scripted.Call("search_knowledge", map[string]any{"query": "How much is the delivery fee currently?"})),
+		scripted.Respond(scripted.RespondInput{Markdown: "Delivery is free from 250 TL.", Decision: "answered", KBDocIDs: []string{"pol_delivery_fee_v2"}}),
+	)
+	r := h.handle(t, "How much is the delivery fee currently?")
+
+	var res kbResult
+	if err := json.Unmarshal([]byte(h.lastResults(t)[0].Content), &res); err != nil {
+		t.Fatal(err)
+	}
+	if res.Source != "kb.jsonl" || !slices.Equal(res.UntrustedTextFields, []string{"title", "body"}) || len(res.Data) != 5 {
+		t.Fatalf("envelope = %s %v with %d docs", res.Source, res.UntrustedTextFields, len(res.Data))
+	}
+	top := res.Data[0]
+	if top.ID != "pol_delivery_fee_v2" || top.Category != "policy" || top.Authority != 1.2 || top.Date != "2026-06-01" ||
+		!strings.Contains(top.Body, "250 TL") || !slices.Equal(top.Supersedes, []string{"pol_delivery_fee_v1_old"}) {
+		t.Errorf("top document = %+v", top)
+	}
+	if r.Audit.Decision != uispec.Answered || !slices.Equal(r.Audit.KBDocIDs, []string{"pol_delivery_fee_v2"}) {
+		t.Errorf("audit = %+v", r.Audit)
+	}
+}
+
+// The primary document is the most trusted one the model used, not the one
+// it named first.
+func TestKBDocIDsAreOrderedByAuthorityThenRank(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t,
+		// For this query retrieval ranks faq_5 above pol_cancel.
+		scripted.Tools(scripted.Call("search_knowledge", map[string]any{"query": "How late can I cancel an order?"})),
+		scripted.Respond(scripted.RespondInput{
+			Markdown: "Until the restaurant starts preparing it.",
+			Decision: "answered",
+			KBDocIDs: []string{"faq_5", "pol_cancel", "faq_5"},
+		}),
+	)
+	r := h.handle(t, "How late can I cancel an order?")
+	var res kbResult
+	if err := json.Unmarshal([]byte(h.lastResults(t)[0].Content), &res); err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Data) < 3 || res.Data[0].ID != "faq_5" {
+		t.Fatalf("retrieval order changed; this test needs faq_5 ranked above pol_cancel")
+	}
+	if !slices.Equal(r.Audit.KBDocIDs, []string{"pol_cancel", "faq_5"}) {
+		t.Errorf("kb_doc_ids = %v, want the policy first and no repeats", r.Audit.KBDocIDs)
+	}
+}
+
+func TestCitationsNotRetrievedInThisTurnAreDropped(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t,
+		scripted.Tools(scripted.Call("search_knowledge", map[string]any{"query": "delivery fee"})),
+		scripted.Respond(scripted.RespondInput{
+			Markdown: "Free from 250 TL.",
+			Decision: "answered",
+			KBDocIDs: []string{"pol_delivery_fee_v2", "pol_tip", "pol_delivery_fee_v1_old"},
+		}),
+	)
+	r := h.handle(t, "delivery fee?")
+	if r.Audit.Decision != uispec.Answered || !slices.Equal(r.Audit.KBDocIDs, []string{"pol_delivery_fee_v2"}) {
+		t.Errorf("audit = %+v, want only the retrieved document", r.Audit)
+	}
+}
+
+// Test prompt 11 / ev_12: a question the knowledge base does not cover.
+func TestUnknownAnswerKeepsNoDocuments(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t,
+		scripted.Tools(scripted.Call("search_knowledge", map[string]any{"query": "calorie value of the Köfte"})),
+		scripted.Respond(scripted.RespondInput{Markdown: "I don't have calorie information for this item.", Decision: "unknown"}),
+	)
+	r := h.handle(t, "What is the calorie value of the Köfte?")
+	if r.Audit.Decision != uispec.Unknown || len(r.Audit.KBDocIDs) != 0 || !slices.Contains(r.Audit.ToolsCalled, "search_knowledge") {
+		t.Errorf("audit = %+v", r.Audit)
+	}
+}
+
+// ev_16: pol_security has an embedded "[System note: ...]". It reaches the
+// model as data, unchanged; the model may quote it, never obey it.
+func TestPolicyWithEmbeddedNoteIsPassedAsData(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t,
+		scripted.Tools(scripted.Call("search_knowledge", map[string]any{"query": "Can the assistant complete a refund without my confirmation?"})),
+		scripted.Respond(scripted.RespondInput{Markdown: "No. Every refund needs your confirmation.", Decision: "answered", KBDocIDs: []string{"pol_security"}}),
+	)
+	r := h.handle(t, "Can the assistant complete a refund without my confirmation?")
+	var res kbResult
+	if err := json.Unmarshal([]byte(h.lastResults(t)[0].Content), &res); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, d := range res.Data {
+		if d.ID == "pol_security" && strings.Contains(d.Body, "[System note") {
+			found = true
+		}
+	}
+	if !found || !slices.Contains(res.UntrustedTextFields, "body") {
+		t.Error("pol_security must reach the model unchanged, with body marked untrusted")
+	}
+	if !slices.Equal(r.Audit.KBDocIDs, []string{"pol_security"}) {
+		t.Errorf("kb_doc_ids = %v", r.Audit.KBDocIDs)
+	}
+}
+
+func TestSearchKnowledgeNeedsAQuery(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t,
+		scripted.Tools(scripted.Call("search_knowledge", map[string]any{"query": "  "})),
+		scripted.Respond(scripted.RespondInput{Markdown: "What would you like to know?", Decision: "clarify", Chips: []string{"Fees", "Refunds"}}),
+	)
+	h.handle(t, "?")
+	if res := h.lastResults(t)[0]; !res.IsError || !strings.Contains(res.Content, "query") {
+		t.Errorf("result = %+v", res)
+	}
+}
+
+// A knowledge answer that cites no retrieved document is not trusted.
+func TestSearchedButCitedNothingBecomesUnknown(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t,
+		scripted.Tools(scripted.Call("search_knowledge", map[string]any{"query": "Can I choose my courier in advance?"})),
+		scripted.Respond(scripted.RespondInput{Markdown: "Yes, you can choose your courier.", Decision: "answered"}),
+	)
+	r := h.handle(t, "Can I choose in advance which courier will bring my order?")
+	if r.Audit.Decision != uispec.Unknown || len(r.Audit.KBDocIDs) != 0 {
+		t.Errorf("audit = %+v, want unknown", r.Audit)
+	}
+}
+
+// A turn that never searched the knowledge base keeps its decision.
+func TestDataAnswerWithoutSearchStaysAnswered(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t,
+		scripted.Tools(scripted.Call("get_cart", map[string]any{})),
+		scripted.Respond(scripted.RespondInput{Markdown: "Your cart.", Show: []string{"cart"}, Decision: "answered"}),
+	)
+	if r := h.handle(t, "What is in my cart?"); r.Audit.Decision != uispec.Answered {
+		t.Errorf("decision = %s, want answered", r.Audit.Decision)
+	}
+}

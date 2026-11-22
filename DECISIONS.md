@@ -6,7 +6,8 @@ How the program is built, and why.
 
 **Decision:** Business rules live in `internal/domain` as aggregates (`User`,
 `Restaurant`, `Cart`, `Order`, `Confirmation`), value objects (`Money`,
-`Quote`) and domain services (`Checkout`, `OrderGates`, `DocAuthority`).
+`Quote`) and domain services (`Checkout`, `OrderGates`, `CurateKnowledge`,
+`Authority`).
 `internal/application` holds commands (`PlaceOrder`, `CancelOrder`, `AddTip`),
 queries and the assistant loop. Adapters live in `internal/adapter`. The domain
 has no I/O and gets `now` as a parameter.

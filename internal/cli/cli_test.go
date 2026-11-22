@@ -142,6 +142,7 @@ func TestUsageAndConfigErrors(t *testing.T) {
 		{"no command", nil, nil, 2, "usage"},
 		{"unknown command", nil, []string{"serve"}, 2, "unknown command"},
 		{"run without a message", nil, []string{"run"}, 2, "message"},
+		{"eval with an unknown argument", nil, []string{"eval", "--live"}, 2, "no arguments"},
 		{"bad SOFRA_NOW", map[string]string{"SOFRA_NOW": "tomorrow"}, []string{"run", "hi"}, 1, "SOFRA_NOW"},
 	}
 	for _, tt := range tests {
@@ -165,5 +166,30 @@ func TestMissingAPIKey(t *testing.T) {
 	})
 	if code != 1 || !strings.Contains(errOut.String(), "ANTHROPIC_API_KEY") || out.Len() != 0 {
 		t.Errorf("exit %d, stdout %q, stderr %q", code, out.String(), errOut.String())
+	}
+}
+
+func TestEvalPrintsRetrievalMetricsWithoutAModel(t *testing.T) {
+	t.Parallel()
+	var out, errOut bytes.Buffer
+	code := cli.Run(context.Background(), []string{"eval"}, cli.Env{
+		Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errOut,
+		Getenv: func(string) string { return "" },
+		NewModel: func(config.Config) (application.Model, error) {
+			t.Error("the retrieval eval must not create a model")
+			return nil, nil
+		},
+	})
+	if code != 0 {
+		t.Fatalf("exit %d, stderr %s", code, errOut.String())
+	}
+	report := out.String()
+	for _, want := range []string{"recall@5: 12/12", "primary@1: 2/2", "ev_05", "pol_delivery_fee_v2"} {
+		if !strings.Contains(report, want) {
+			t.Errorf("report has no %q:\n%s", want, report)
+		}
+	}
+	if strings.Contains(report, "ev_12") {
+		t.Errorf("rows without expected documents must not be scored:\n%s", report)
 	}
 }

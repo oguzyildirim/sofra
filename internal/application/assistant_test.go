@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/oguzyildirim/sofra/data"
 	"github.com/oguzyildirim/sofra/internal/adapter/clock"
+	"github.com/oguzyildirim/sofra/internal/adapter/kb"
 	"github.com/oguzyildirim/sofra/internal/adapter/memstore"
 	"github.com/oguzyildirim/sofra/internal/adapter/scripted"
 	"github.com/oguzyildirim/sofra/internal/application"
@@ -45,6 +47,7 @@ func newHarness(t *testing.T, turns ...application.ModelTurn) *harness {
 		Restaurants: store.Restaurants(),
 		Carts:       store.Carts(),
 		Orders:      store.Orders(),
+		Retriever:   testIndex(t),
 		Checkout:    domain.NewCheckout(domain.CurrentDeliveryPolicy()),
 		Validator:   v,
 	})
@@ -319,4 +322,16 @@ func TestUnknownUser(t *testing.T) {
 	if len(h.model.Requests()) != 0 {
 		t.Errorf("the model was called for an unknown user")
 	}
+}
+
+// The knowledge index is read-only, so all tests share one.
+var loadIndex = sync.OnceValues(func() (*kb.Index, error) { return kb.Load(data.FS) })
+
+func testIndex(t *testing.T) *kb.Index {
+	t.Helper()
+	ix, err := loadIndex()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ix
 }

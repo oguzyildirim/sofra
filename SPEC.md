@@ -142,7 +142,7 @@ carries a valid token whose bound params match what the user now asks for.
 - Aggregates: `User`, `Restaurant`, `Cart`, `Order`, `Confirmation`. Value
   objects: `Money` (int64 kuruş), `Quote`, `PaymentPlan`. Domain services:
   `Checkout`, `OrderGates`, `TipPolicy`, `DeliveryPolicy` (250 TL threshold),
-  `DocAuthority`. Domain methods take `now` as a parameter.
+  `CurateKnowledge`, `Authority`. Domain methods take `now` as a parameter.
 - Repository interfaces (`Users`, `Restaurants`, `Carts`, `Orders`,
   `Confirmations`) are declared in the domain; one in-memory store implements
   them, loaded from the seed data. A unit of work runs a function over all

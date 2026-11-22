@@ -46,7 +46,8 @@ correct one. Without them, all 12 expected documents are found in the top 5.
 topic, and the case does not define how to mark them.
 
 **Decision:** A document is old if its id ends in `_v0`/`_old`/`_archive`, its
-title says legacy or archive, or it has the `archive` tag. Old documents are
+title says legacy or archive, it has the `archive` tag, or a newer version of
+the same base id exists (`pol_x_v2` replaces `pol_x_v1`). Old documents are
 removed from results. Otherwise authority wins: policy, then FAQ/how-to, then
 announcement. Announcements never override restaurant data (case rule 7).
 

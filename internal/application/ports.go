@@ -7,6 +7,8 @@ import (
 	"context"
 	"encoding/json"
 	"time"
+
+	"github.com/oguzyildirim/sofra/internal/domain"
 )
 
 // Model is one LLM call. Adapters: Claude, and a scripted fake for tests.
@@ -86,4 +88,10 @@ type ModelTurn struct {
 // Clock gives the current time. Time rules never read the system clock.
 type Clock interface {
 	Now() time.Time
+}
+
+// Retriever finds knowledge base documents for a query, best first. Only
+// current documents (not superseded, not support tickets) are returned.
+type Retriever interface {
+	Search(ctx context.Context, query string, k int) ([]domain.Doc, error)
 }

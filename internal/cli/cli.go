@@ -16,10 +16,12 @@ import (
 	"github.com/oguzyildirim/sofra/data"
 	"github.com/oguzyildirim/sofra/internal/adapter/claude"
 	"github.com/oguzyildirim/sofra/internal/adapter/clock"
+	"github.com/oguzyildirim/sofra/internal/adapter/kb"
 	"github.com/oguzyildirim/sofra/internal/adapter/memstore"
 	"github.com/oguzyildirim/sofra/internal/application"
 	"github.com/oguzyildirim/sofra/internal/config"
 	"github.com/oguzyildirim/sofra/internal/domain"
+	"github.com/oguzyildirim/sofra/internal/eval"
 	"github.com/oguzyildirim/sofra/internal/uispec"
 )
 
@@ -35,6 +37,7 @@ const defaultUser = "u_ok"
 var usage = fmt.Sprintf(`usage:
   sofra run  [-user ID] [-confirm TOKEN] MESSAGE   one turn, prints the response JSON
   sofra chat [-user ID]                            a conversation; /confirm sends the last token, /quit ends
+  sofra eval                                       retrieval metrics over data/eval_questions.jsonl (no API key)
 
 The user defaults to %s. Each command starts from fresh seed data, so a token
 is valid only inside the chat session that issued it; with run, -confirm
@@ -75,6 +78,12 @@ func Run(ctx context.Context, args []string, env Env) int {
 		return runOnce(ctx, args[1:], env)
 	case "chat":
 		return chat(ctx, args[1:], env)
+	case "eval":
+		if len(args) > 1 {
+			fmt.Fprintf(env.Stderr, "eval takes no arguments yet\n\n%s", usage)
+			return exitUsage
+		}
+		return evaluate(ctx, env)
 	case "help", "-h", "--help":
 		fmt.Fprint(env.Stdout, usage)
 		return exitOK
@@ -99,6 +108,10 @@ func newAssistant(ctx context.Context, env Env) (*application.Assistant, error) 
 	if err != nil {
 		return nil, fmt.Errorf("load seed data: %w", err)
 	}
+	index, err := kb.Load(data.FS)
+	if err != nil {
+		return nil, fmt.Errorf("load knowledge base: %w", err)
+	}
 	validator, err := uispec.NewValidator()
 	if err != nil {
 		return nil, fmt.Errorf("create validator: %w", err)
@@ -110,6 +123,7 @@ func newAssistant(ctx context.Context, env Env) (*application.Assistant, error) 
 		Restaurants: store.Restaurants(),
 		Carts:       store.Carts(),
 		Orders:      store.Orders(),
+		Retriever:   index,
 		Checkout:    domain.NewCheckout(domain.CurrentDeliveryPolicy()),
 		Validator:   validator,
 	})
@@ -240,4 +254,24 @@ func confirmToken(r uispec.Response) string {
 		}
 	}
 	return ""
+}
+
+// evaluate prints the retrieval report. It needs no model and no API key.
+func evaluate(ctx context.Context, env Env) int {
+	index, err := kb.Load(data.FS)
+	if err != nil {
+		return fail(env.Stderr, fmt.Errorf("load knowledge base: %w", err))
+	}
+	rows, err := eval.LoadRows(data.FS)
+	if err != nil {
+		return fail(env.Stderr, err)
+	}
+	report, err := eval.Retrieval(ctx, rows, index)
+	if err != nil {
+		return fail(env.Stderr, err)
+	}
+	if err := report.Write(env.Stdout); err != nil {
+		return fail(env.Stderr, err)
+	}
+	return exitOK
 }

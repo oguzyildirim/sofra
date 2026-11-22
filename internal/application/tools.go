@@ -82,7 +82,7 @@ func (a *Assistant) queryTools(cuisines []string) ([]tool, error) {
 			},
 			run: a.quoteCheckout,
 		},
-	}, discovery...), nil
+	}, append(discovery, a.knowledgeTool())...), nil
 }
 
 func (a *Assistant) getUser(ctx context.Context, t *turn, input json.RawMessage) (envelope, error) {

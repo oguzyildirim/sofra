@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/oguzyildirim/sofra/internal/domain"
@@ -37,6 +38,7 @@ type Deps struct {
 	Restaurants   domain.Restaurants
 	Carts         domain.Carts
 	Orders        domain.Orders
+	Retriever     Retriever
 	Checkout      domain.Checkout
 	Validator     *uispec.Validator
 	MaxModelCalls int // 0 means DefaultMaxModelCalls
@@ -51,6 +53,7 @@ type Assistant struct {
 	restaurants domain.Restaurants
 	carts       domain.Carts
 	orders      domain.Orders
+	retriever   Retriever
 	checkout    domain.Checkout
 	validator   *uispec.Validator
 	maxCalls    int
@@ -72,6 +75,7 @@ func NewAssistant(ctx context.Context, d Deps) (*Assistant, error) {
 		restaurants: d.Restaurants,
 		carts:       d.Carts,
 		orders:      d.Orders,
+		retriever:   d.Retriever,
 		checkout:    d.Checkout,
 		validator:   d.Validator,
 		maxCalls:    d.MaxModelCalls,
@@ -101,17 +105,46 @@ type turn struct {
 	tools  []string
 	blocks map[string]uispec.Block
 	quotes int
-	docs   map[string]bool // KB documents retrieved in this turn
+	// docs are the KB documents retrieved in this turn, in the order they
+	// were first retrieved.
+	docs []domain.Doc
 }
 
 func newTurn(userID string) *turn {
-	return &turn{userID: userID, tools: []string{}, blocks: map[string]uispec.Block{}, docs: map[string]bool{}}
+	return &turn{userID: userID, tools: []string{}, blocks: map[string]uispec.Block{}}
 }
 
 // addBlock registers a block that respond may show by its ref.
 func (t *turn) addBlock(ref string, b uispec.Block) string {
 	t.blocks[ref] = b
 	return ref
+}
+
+// addDocs records retrieved documents; a document seen before keeps its
+// first rank.
+func (t *turn) addDocs(docs []domain.Doc) {
+	for _, d := range docs {
+		if !slices.ContainsFunc(t.docs, func(x domain.Doc) bool { return x.ID == d.ID }) {
+			t.docs = append(t.docs, d)
+		}
+	}
+}
+
+// citedDocs returns the cited documents that were retrieved in this turn,
+// most trusted first, then by retrieval rank. Repeats and ids that were not
+// retrieved are dropped.
+func (t *turn) citedDocs(ids []string) []string {
+	var cited []domain.Doc
+	for _, d := range t.docs {
+		if slices.Contains(ids, d.ID) {
+			cited = append(cited, d)
+		}
+	}
+	out := []string{}
+	for _, d := range domain.OrderByAuthority(cited) {
+		out = append(out, d.ID)
+	}
+	return out
 }
 
 func (t *turn) nextQuote() int {
@@ -234,15 +267,14 @@ func (a *Assistant) build(t *turn, in respondInput) uispec.Response {
 	if len(in.Chips) > 0 {
 		blocks = append(blocks, uispec.NewSuggestedActions(in.Chips))
 	}
-	docs := []string{}
-	for _, id := range in.KBDocIDs {
-		if t.docs[id] {
-			docs = append(docs, id)
-		}
-	}
+	docs := t.citedDocs(in.KBDocIDs)
 	decision, reason := in.Decision, in.Reason
-	if decision == uispec.Answered && len(in.KBDocIDs) > 0 && len(docs) == 0 {
-		decision, reason = uispec.Unknown, "cited documents were not retrieved in this turn"
+	// A knowledge answer needs a document that was really retrieved in this
+	// turn: either the model cited ids it never retrieved, or it searched the
+	// knowledge base and cited nothing.
+	searched := slices.Contains(t.tools, knowledgeToolName)
+	if decision == uispec.Answered && len(docs) == 0 && (len(in.KBDocIDs) > 0 || searched) {
+		decision, reason = uispec.Unknown, "no document retrieved in this turn supports the answer"
 	}
 	return uispec.Response{
 		Version: uispec.Version,
