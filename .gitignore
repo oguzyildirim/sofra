@@ -1,0 +1,18 @@
+# OS and editor files
+.DS_Store
+.idea/
+.vscode/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Locally installed agent skills (not part of the project)
+.claude/skills/
+
+# Build and test output
+/bin/
+*.test
+*.out
+coverage.*
