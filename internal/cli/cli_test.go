@@ -1,0 +1,169 @@
+package cli_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/oguzyildirim/sofra/internal/adapter/scripted"
+	"github.com/oguzyildirim/sofra/internal/application"
+	"github.com/oguzyildirim/sofra/internal/cli"
+	"github.com/oguzyildirim/sofra/internal/config"
+	"github.com/oguzyildirim/sofra/internal/uispec"
+)
+
+type result struct {
+	code   int
+	stdout string
+	stderr string
+}
+
+func run(t *testing.T, model application.Model, stdin string, environ map[string]string, args ...string) result {
+	t.Helper()
+	var out, errOut bytes.Buffer
+	env := cli.Env{
+		Stdin:  strings.NewReader(stdin),
+		Stdout: &out,
+		Stderr: &errOut,
+		Getenv: func(k string) string { return environ[k] },
+		NewModel: func(config.Config) (application.Model, error) {
+			return model, nil
+		},
+	}
+	code := cli.Run(context.Background(), args, env)
+	return result{code: code, stdout: out.String(), stderr: errOut.String()}
+}
+
+// responses decodes every JSON response printed on stdout and checks each
+// one against the schema.
+func responses(t *testing.T, stdout string) []map[string]any {
+	t.Helper()
+	v, err := uispec.NewValidator()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []map[string]any
+	dec := json.NewDecoder(strings.NewReader(stdout))
+	for dec.More() {
+		var raw json.RawMessage
+		if err := dec.Decode(&raw); err != nil {
+			t.Fatalf("stdout is not a stream of JSON responses: %v\n%s", err, stdout)
+		}
+		if err := v.ValidateJSON(raw); err != nil {
+			t.Errorf("printed response is not valid: %v", err)
+		}
+		var m map[string]any
+		if err := json.Unmarshal(raw, &m); err != nil {
+			t.Fatalf("decode response: %v", err)
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
+func TestRunPrintsOneResponse(t *testing.T) {
+	t.Parallel()
+	m := scripted.New(
+		scripted.Tools(scripted.Call("get_cart", map[string]any{})),
+		scripted.Respond(scripted.RespondInput{Markdown: "Your cart.", Show: []string{"cart"}, Decision: "answered"}),
+	)
+	r := run(t, m, "", nil, "run", "-user", "u_ok", "What", "is", "in", "my", "cart?")
+	if r.code != 0 {
+		t.Fatalf("exit code = %d, stderr = %s", r.code, r.stderr)
+	}
+	got := responses(t, r.stdout)
+	if len(got) != 1 {
+		t.Fatalf("printed %d responses, want 1", len(got))
+	}
+	blocks := got[0]["blocks"].([]any)
+	if len(blocks) != 2 || blocks[1].(map[string]any)["total_try"] != float64(175) {
+		t.Errorf("blocks = %v", blocks)
+	}
+	if msg := m.Requests()[0].Messages[0].Text; msg != "What is in my cart?" {
+		t.Errorf("model got %q", msg)
+	}
+}
+
+func TestRunDefaultsToUOK(t *testing.T) {
+	t.Parallel()
+	m := scripted.New(scripted.Respond(scripted.RespondInput{Markdown: "Hi.", Decision: "answered"}))
+	r := run(t, m, "", nil, "run", "hello")
+	if r.code != 0 {
+		t.Fatalf("exit code = %d, stderr = %s", r.code, r.stderr)
+	}
+	if got := responses(t, r.stdout); got[0]["audit"].(map[string]any)["user_id"] != "u_ok" {
+		t.Errorf("audit = %v", got[0]["audit"])
+	}
+}
+
+func TestChatKeepsHistory(t *testing.T) {
+	t.Parallel()
+	m := scripted.New(
+		scripted.Respond(scripted.RespondInput{Markdown: "Hello, how can I help?", Decision: "answered"}),
+		scripted.Respond(scripted.RespondInput{Markdown: "Sure.", Decision: "answered"}),
+	)
+	r := run(t, m, "hi\n\nshow my cart\n/quit\nnever sent\n", nil, "chat", "-user", "u_ok")
+	if r.code != 0 {
+		t.Fatalf("exit code = %d, stderr = %s", r.code, r.stderr)
+	}
+	if got := responses(t, r.stdout); len(got) != 2 {
+		t.Fatalf("printed %d responses, want 2 (blank line skipped, /quit stops)", len(got))
+	}
+	second := m.Requests()[1].Messages
+	if len(second) != 3 || second[0].Text != "hi" || second[1].Role != application.RoleAssistant ||
+		second[1].Text != "Hello, how can I help?" || second[2].Text != "show my cart" {
+		t.Errorf("second turn messages = %+v", second)
+	}
+}
+
+func TestChatConfirmWithoutPendingToken(t *testing.T) {
+	t.Parallel()
+	m := scripted.New()
+	r := run(t, m, "/confirm\n", nil, "chat")
+	if r.code != 0 || !strings.Contains(r.stderr, "nothing to confirm") {
+		t.Errorf("exit %d, stderr %q", r.code, r.stderr)
+	}
+	if len(m.Requests()) != 0 {
+		t.Errorf("the model was called for /confirm without a token")
+	}
+}
+
+func TestUsageAndConfigErrors(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name     string
+		environ  map[string]string
+		args     []string
+		wantCode int
+		wantErr  string
+	}{
+		{"no command", nil, nil, 2, "usage"},
+		{"unknown command", nil, []string{"serve"}, 2, "unknown command"},
+		{"run without a message", nil, []string{"run"}, 2, "message"},
+		{"bad SOFRA_NOW", map[string]string{"SOFRA_NOW": "tomorrow"}, []string{"run", "hi"}, 1, "SOFRA_NOW"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			r := run(t, scripted.New(), "", tt.environ, tt.args...)
+			if r.code != tt.wantCode || !strings.Contains(r.stderr, tt.wantErr) {
+				t.Errorf("exit %d stderr %q, want %d and %q", r.code, r.stderr, tt.wantCode, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestMissingAPIKey(t *testing.T) {
+	t.Parallel()
+	var out, errOut bytes.Buffer
+	code := cli.Run(context.Background(), []string{"run", "hi"}, cli.Env{
+		Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errOut,
+		Getenv:   func(string) string { return "" },
+		NewModel: cli.ClaudeModel,
+	})
+	if code != 1 || !strings.Contains(errOut.String(), "ANTHROPIC_API_KEY") || out.Len() != 0 {
+		t.Errorf("exit %d, stdout %q, stderr %q", code, out.String(), errOut.String())
+	}
+}

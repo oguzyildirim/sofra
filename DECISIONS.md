@@ -144,8 +144,9 @@ runs instead of one pass/fail.
 
 ### Manual wiring
 
-**Decision:** `cmd/sofra/main.go` builds every adapter and service with plain
-`New...()` constructors.
+**Decision:** `internal/cli` builds every adapter and service with plain
+`New...()` constructors; `cmd/sofra/main.go` only passes in the process
+(stdin, stdout, environment) and the Claude factory.
 
 **Why:** There are about 10 objects in total. Plain constructors are easy to
 read and need no library.

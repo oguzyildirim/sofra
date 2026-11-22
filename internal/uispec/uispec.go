@@ -76,10 +76,23 @@ type Error struct {
 	Message string `json:"message"`
 }
 
-func (Text) isBlock()             {}
-func (CartSummary) isBlock()      {}
-func (SuggestedActions) isBlock() {}
-func (Error) isBlock()            {}
+// ConfirmationPrompt asks the user to approve a sensitive action on a later
+// turn. The client keeps ConfirmToken and sends it back; the model never
+// sees it.
+type ConfirmationPrompt struct {
+	Type         string         `json:"type"`
+	Action       string         `json:"action"`
+	Summary      string         `json:"summary"`
+	Params       map[string]any `json:"params"`
+	ConfirmToken string         `json:"confirm_token"`
+	ExpiresAt    string         `json:"expires_at"`
+}
+
+func (Text) isBlock()               {}
+func (CartSummary) isBlock()        {}
+func (SuggestedActions) isBlock()   {}
+func (Error) isBlock()              {}
+func (ConfirmationPrompt) isBlock() {}
 
 // NewText returns a text block.
 func NewText(markdown string) Text { return Text{Type: "text", Markdown: markdown} }

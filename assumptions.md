@@ -10,8 +10,10 @@ enough.
 
 **Decision:** `NOW` is `2026-08-20T12:00:00+03:00` (Istanbul), set in one
 config value. I chose noon so the date is the same in Istanbul and UTC, and a
-time zone mistake cannot change "today". The program's clock starts at `NOW`;
-tests use a fake clock they can move forward, for example to expire a token.
+time zone mistake cannot change "today". The program's clock starts at `NOW`
+and then moves forward with real time, so a token made at `NOW` expires five
+real minutes later. `SOFRA_NOW` can move the start, for a manual test. Tests
+use a fake clock they can move forward, for example to expire a token.
 
 ### How the user confirms
 
