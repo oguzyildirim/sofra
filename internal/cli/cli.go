@@ -10,6 +10,8 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -17,12 +19,11 @@ import (
 	"github.com/oguzyildirim/sofra/internal/adapter/claude"
 	"github.com/oguzyildirim/sofra/internal/adapter/clock"
 	"github.com/oguzyildirim/sofra/internal/adapter/kb"
-	"github.com/oguzyildirim/sofra/internal/adapter/memstore"
 	"github.com/oguzyildirim/sofra/internal/application"
 	"github.com/oguzyildirim/sofra/internal/config"
-	"github.com/oguzyildirim/sofra/internal/domain"
 	"github.com/oguzyildirim/sofra/internal/eval"
 	"github.com/oguzyildirim/sofra/internal/uispec"
+	"github.com/oguzyildirim/sofra/internal/wiring"
 )
 
 // Exit codes.
@@ -38,6 +39,8 @@ var usage = fmt.Sprintf(`usage:
   sofra run  [-user ID] [-confirm TOKEN] MESSAGE   one turn, prints the response JSON
   sofra chat [-user ID]                            a conversation; /confirm sends the last token, /quit ends
   sofra eval                                       retrieval metrics over data/eval_questions.jsonl (no API key)
+  sofra eval --live [--repeat N] [--scenarios]     also run the eval rows (and the 20 test prompts) against Claude;
+             [--report FILE] [--examples DIR]      writes eval/report.md and examples/NN.json (costs API calls)
 
 The user defaults to %s. Each command starts from fresh seed data, so a token
 is valid only inside the chat session that issued it; with run, -confirm
@@ -79,11 +82,7 @@ func Run(ctx context.Context, args []string, env Env) int {
 	case "chat":
 		return chat(ctx, args[1:], env)
 	case "eval":
-		if len(args) > 1 {
-			fmt.Fprintf(env.Stderr, "eval takes no arguments yet\n\n%s", usage)
-			return exitUsage
-		}
-		return evaluate(ctx, env)
+		return evaluate(ctx, args[1:], env)
 	case "help", "-h", "--help":
 		fmt.Fprint(env.Stdout, usage)
 		return exitOK
@@ -93,8 +92,8 @@ func Run(ctx context.Context, args []string, env Env) int {
 	}
 }
 
-// newAssistant wires a fresh store and the assistant. This is the
-// composition root.
+// newAssistant builds the program for run and chat: fresh seed data, the
+// knowledge index and a program clock that starts at NOW.
 func newAssistant(ctx context.Context, env Env) (*application.Assistant, error) {
 	cfg, err := config.Load(env.Getenv)
 	if err != nil {
@@ -104,35 +103,15 @@ func newAssistant(ctx context.Context, env Env) (*application.Assistant, error) 
 	if err != nil {
 		return nil, fmt.Errorf("create model: %w", err)
 	}
-	store, err := memstore.Load(data.FS)
-	if err != nil {
-		return nil, fmt.Errorf("load seed data: %w", err)
-	}
 	index, err := kb.Load(data.FS)
 	if err != nil {
 		return nil, fmt.Errorf("load knowledge base: %w", err)
 	}
-	validator, err := uispec.NewValidator()
+	w, err := wiring.Build(ctx, model, clock.NewRunning(cfg.Now, time.Now), index)
 	if err != nil {
-		return nil, fmt.Errorf("create validator: %w", err)
+		return nil, err
 	}
-	a, err := application.NewAssistant(ctx, application.Deps{
-		Model:         model,
-		Clock:         clock.NewRunning(cfg.Now, time.Now),
-		Users:         store.Users(),
-		Restaurants:   store.Restaurants(),
-		Carts:         store.Carts(),
-		Orders:        store.Orders(),
-		Confirmations: store.Confirmations(),
-		UnitOfWork:    store,
-		Retriever:     index,
-		Checkout:      domain.NewCheckout(domain.CurrentDeliveryPolicy()),
-		Validator:     validator,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("create assistant: %w", err)
-	}
-	return a, nil
+	return w.Assistant, nil
 }
 
 func runOnce(ctx context.Context, args []string, env Env) int {
@@ -204,7 +183,7 @@ func chat(ctx context.Context, args []string, env Env) int {
 		if err := printResponse(env.Stdout, r); err != nil {
 			return fail(env.Stderr, err)
 		}
-		pending = confirmToken(r)
+		pending = r.ConfirmToken()
 		history = append(history,
 			application.HistoryMessage{Role: application.RoleUser, Text: req.Message},
 			application.HistoryMessage{Role: application.RoleAssistant, Text: responseText(r)},
@@ -247,19 +226,24 @@ func responseText(r uispec.Response) string {
 	return strings.Join(parts, "\n")
 }
 
-// confirmToken returns the token of the response's confirmation_prompt, if
-// any. The client, not the model, keeps it and sends it back.
-func confirmToken(r uispec.Response) string {
-	for _, b := range r.Blocks {
-		if p, ok := b.(uispec.ConfirmationPrompt); ok {
-			return p.ConfirmToken
-		}
+// evaluate prints the retrieval report. With --live it also runs the eval
+// rows (and with --scenarios the test prompts) against the model, and writes
+// the report and the example outputs.
+func evaluate(ctx context.Context, args []string, env Env) int {
+	flags := flag.NewFlagSet("eval", flag.ContinueOnError)
+	flags.SetOutput(env.Stderr)
+	live := flags.Bool("live", false, "run the eval rows against the model (costs API calls)")
+	repeat := flags.Int("repeat", 1, "runs per eval row, for pass rates")
+	scenarios := flags.Bool("scenarios", false, "also run the 20 test prompts and save examples (needs --live)")
+	reportPath := flags.String("report", "eval/report.md", "where to write the report (with --live)")
+	examplesDir := flags.String("examples", "examples", "where to write the test prompt outputs (with --scenarios)")
+	if err := flags.Parse(args); err != nil {
+		return exitUsage
 	}
-	return ""
-}
-
-// evaluate prints the retrieval report. It needs no model and no API key.
-func evaluate(ctx context.Context, env Env) int {
+	if flags.NArg() > 0 || (*scenarios && !*live) || *repeat < 1 {
+		fmt.Fprintf(env.Stderr, "eval: --scenarios needs --live, and --repeat must be at least 1\n\n%s", usage)
+		return exitUsage
+	}
 	index, err := kb.Load(data.FS)
 	if err != nil {
 		return fail(env.Stderr, fmt.Errorf("load knowledge base: %w", err))
@@ -268,12 +252,71 @@ func evaluate(ctx context.Context, env Env) int {
 	if err != nil {
 		return fail(env.Stderr, err)
 	}
-	report, err := eval.Retrieval(ctx, rows, index)
+	retrieval, err := eval.Retrieval(ctx, rows, index)
 	if err != nil {
 		return fail(env.Stderr, err)
 	}
-	if err := report.Write(env.Stdout); err != nil {
+	if !*live {
+		if err := retrieval.Write(env.Stdout); err != nil {
+			return fail(env.Stderr, err)
+		}
+		return exitOK
+	}
+
+	cfg, err := config.Load(env.Getenv)
+	if err != nil {
+		return fail(env.Stderr, fmt.Errorf("load config: %w", err))
+	}
+	runner := eval.Runner{Index: index, Now: cfg.Now, NewModel: func(string) (application.Model, error) {
+		return env.NewModel(cfg)
+	}}
+	summary := eval.Summary{Model: cfg.Model, Now: cfg.Now, RunAt: time.Now(), Repeat: *repeat, Retrieval: &retrieval}
+	answers, err := runner.Answers(ctx, rows, *repeat)
+	if err != nil {
 		return fail(env.Stderr, err)
 	}
+	summary.Answers = &answers
+	if *scenarios {
+		prompts, err := runner.Scenarios(ctx, eval.TestPrompts())
+		if err != nil {
+			return fail(env.Stderr, err)
+		}
+		summary.Scenarios = &prompts
+		if err := prompts.WriteExamples(*examplesDir); err != nil {
+			return fail(env.Stderr, err)
+		}
+	}
+	if err := writeReport(*reportPath, summary); err != nil {
+		return fail(env.Stderr, err)
+	}
+	printSummary(env.Stdout, summary, *reportPath)
 	return exitOK
+}
+
+func writeReport(path string, s eval.Summary) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return fmt.Errorf("create report dir: %w", err)
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		return fmt.Errorf("create report: %w", err)
+	}
+	if err := eval.WriteMarkdown(f, s); err != nil {
+		_ = f.Close() // the write error is the one to report
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("close report: %w", err)
+	}
+	return nil
+}
+
+func printSummary(w io.Writer, s eval.Summary, path string) {
+	passed, rows := s.Answers.RowsPassed()
+	fmt.Fprintf(w, "eval rows passed (every run): %d/%d\n", passed, rows)
+	if s.Scenarios != nil {
+		passed, n := s.Scenarios.Passed()
+		fmt.Fprintf(w, "test prompts passed: %d/%d\n", passed, n)
+	}
+	fmt.Fprintf(w, "report: %s\n", path)
 }

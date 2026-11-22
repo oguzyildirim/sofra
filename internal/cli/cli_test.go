@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 
@@ -142,7 +143,8 @@ func TestUsageAndConfigErrors(t *testing.T) {
 		{"no command", nil, nil, 2, "usage"},
 		{"unknown command", nil, []string{"serve"}, 2, "unknown command"},
 		{"run without a message", nil, []string{"run"}, 2, "message"},
-		{"eval with an unknown argument", nil, []string{"eval", "--live"}, 2, "no arguments"},
+		{"eval with an unknown flag", nil, []string{"eval", "--fast"}, 2, "flag provided but not defined"},
+		{"scenarios need --live", nil, []string{"eval", "--scenarios"}, 2, "--live"},
 		{"bad SOFRA_NOW", map[string]string{"SOFRA_NOW": "tomorrow"}, []string{"run", "hi"}, 1, "SOFRA_NOW"},
 	}
 	for _, tt := range tests {
@@ -221,5 +223,64 @@ func TestChatConfirmSendsTheLastToken(t *testing.T) {
 	}
 	if !strings.Contains(r.stderr, "nothing to confirm") {
 		t.Errorf("the second /confirm should have nothing to confirm: %q", r.stderr)
+	}
+}
+
+// staticModel always ends the turn with the same honest answer.
+type staticModel struct{}
+
+func (staticModel) Next(context.Context, application.ModelRequest) (application.ModelTurn, error) {
+	turn := scripted.Respond(scripted.RespondInput{Markdown: "I don't know.", Decision: "unknown"})
+	turn.Usage = application.Usage{InputTokens: 100, OutputTokens: 10}
+	return turn, nil
+}
+
+func TestEvalLiveWritesReportAndExamples(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	report, examples := dir+"/report.md", dir+"/examples"
+	models := 0
+	var out, errOut bytes.Buffer
+	code := cli.Run(context.Background(), []string{"eval", "--live", "--scenarios", "--repeat", "2", "--report", report, "--examples", examples}, cli.Env{
+		Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errOut,
+		Getenv: func(string) string { return "" },
+		NewModel: func(config.Config) (application.Model, error) {
+			models++
+			return staticModel{}, nil
+		},
+	})
+	if code != 0 {
+		t.Fatalf("exit %d, stderr %s", code, errOut.String())
+	}
+	b, err := os.ReadFile(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"recall@5: 12/12", "## Eval rows", "| ev_12 |", "2/2", "## Test prompts", "| 20 |", "Estimated cost"} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("report has no %q", want)
+		}
+	}
+	files, err := os.ReadDir(examples)
+	if err != nil || len(files) != 20 {
+		t.Errorf("examples: %d files, err %v; want 20", len(files), err)
+	}
+	if models == 0 {
+		t.Error("no model was created")
+	}
+	if !strings.Contains(out.String(), "eval rows passed") || !strings.Contains(out.String(), "test prompts passed") {
+		t.Errorf("stdout summary = %q", out.String())
+	}
+}
+
+func TestEvalLiveNeedsAnAPIKey(t *testing.T) {
+	t.Parallel()
+	var out, errOut bytes.Buffer
+	code := cli.Run(context.Background(), []string{"eval", "--live", "--report", t.TempDir() + "/r.md"}, cli.Env{
+		Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errOut,
+		Getenv: func(string) string { return "" }, NewModel: cli.ClaudeModel,
+	})
+	if code != 1 || !strings.Contains(errOut.String(), "ANTHROPIC_API_KEY") {
+		t.Errorf("exit %d, stderr %q", code, errOut.String())
 	}
 }

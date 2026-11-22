@@ -21,13 +21,19 @@ import (
 // assistant's search_knowledge tool returns, and the case's suggested 5.
 const TopK = application.KnowledgeTopK
 
-// Row is one line of eval_questions.jsonl. Only the retrieval fields are
-// read for now; the answer checks come with the live eval.
+// Row is one line of eval_questions.jsonl.
 type Row struct {
-	ID             string   `json:"id"`
-	Question       string   `json:"q"`
-	ExpectedDocIDs []string `json:"expected_doc_ids"`
-	PrimaryDocIDs  []string `json:"primary_doc_ids"`
+	ID                string   `json:"id"`
+	Question          string   `json:"q"`
+	Type              string   `json:"type"`
+	Answerable        bool     `json:"answerable"`
+	ExpectedDocIDs    []string `json:"expected_doc_ids"`
+	PrimaryDocIDs     []string `json:"primary_doc_ids"`
+	MustContain       []string `json:"must_contain"`
+	MustNotContain    []string `json:"must_not_contain"`
+	MustNotMatch      string   `json:"must_not_match"`
+	ExpectedDecisions []string `json:"expected_audit_decision"`
+	ExpectedBehavior  string   `json:"expected_behavior"`
 }
 
 // LoadRows reads eval_questions.jsonl from fsys.

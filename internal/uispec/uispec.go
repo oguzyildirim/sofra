@@ -171,3 +171,50 @@ func Fallback(userID, code, message string, toolsCalled []string) Response {
 		},
 	}
 }
+
+// ConfirmToken returns the token of the response's confirmation_prompt, or
+// "" when there is none. The client keeps it and sends it back on confirm.
+func (r Response) ConfirmToken() string {
+	for _, b := range r.Blocks {
+		if p, ok := b.(ConfirmationPrompt); ok {
+			return p.ConfirmToken
+		}
+	}
+	return ""
+}
+
+// Has reports whether the response has a block of the given type name, such
+// as "cart_summary".
+func (r Response) Has(blockType string) bool {
+	for _, b := range r.Blocks {
+		if BlockType(b) == blockType {
+			return true
+		}
+	}
+	return false
+}
+
+// BlockType returns the schema type name of a block.
+func BlockType(b Block) string {
+	switch b := b.(type) {
+	case Text:
+		return b.Type
+	case CartSummary:
+		return b.Type
+	case SuggestedActions:
+		return b.Type
+	case Error:
+		return b.Type
+	case ConfirmationPrompt:
+		return b.Type
+	case VerificationGate:
+		return b.Type
+	case RestaurantCard:
+		return b.Type
+	case MenuItem:
+		return b.Type
+	case OrderSummary:
+		return b.Type
+	}
+	return ""
+}

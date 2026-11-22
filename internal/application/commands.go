@@ -68,7 +68,8 @@ func (a *Assistant) commandTools() []tool {
 				Description: "Order items from one restaurant for the current user. The trusted layer checks the gates and then " +
 					"asks the user to confirm on a separate turn; it never runs in the turn it is first called. " +
 					"When the user has pressed confirm for a pending order, call it again with the same items to carry it out, " +
-					"or with the new items if the user changed the order.",
+					"or with the new items if the user changed the order. If the user names a restaurant but no items, you may " +
+					"call it with an empty items list: it then only checks whether the restaurant delivers to the user.",
 				InputSchema: json.RawMessage(`{"type":"object","properties":{` +
 					`"restaurant_id":{"type":"string"},` +
 					`"items":{"type":"array","items":{"type":"object","properties":{"item_id":{"type":"string"},"qty":{"type":"integer"}},"required":["item_id","qty"],"additionalProperties":false}}` +

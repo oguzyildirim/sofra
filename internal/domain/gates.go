@@ -61,16 +61,17 @@ type OrderGates struct {
 // NewOrderGates returns the gates; totals come from checkout.
 func NewOrderGates(checkout Checkout) OrderGates { return OrderGates{checkout: checkout} }
 
-// PlaceOrder checks, in order: service area, items (on the menu and
-// available), age, minimum order, payment. An error means the input itself
-// is invalid (no items, a quantity below 1).
+// PlaceOrder checks, in the case's order: service area, items (on the menu
+// and available), age, minimum order, payment. The service area comes first,
+// so it is checked even before the items are. An error means the input is
+// invalid (no items, a quantity below 1).
 func (g OrderGates) PlaceOrder(u User, r Restaurant, lines []Line) (GateCheck, error) {
+	if !r.DeliversTo(u.District) {
+		return GateCheck{Gate: GateOutOfServiceArea}, nil
+	}
 	merged, err := MergeLines(lines)
 	if err != nil {
 		return GateCheck{}, err
-	}
-	if !r.DeliversTo(u.District) {
-		return GateCheck{Gate: GateOutOfServiceArea}, nil
 	}
 	ageRestricted := false
 	for _, l := range merged {

@@ -87,6 +87,25 @@ type ModelTurn struct {
 	ToolCalls []ToolCall
 	Stop      StopReason
 	Raw       any
+	Usage     Usage
+}
+
+// Usage is the token count of one model call, for cost reporting.
+type Usage struct {
+	InputTokens      int64
+	OutputTokens     int64
+	CacheReadTokens  int64
+	CacheWriteTokens int64
+}
+
+// Add returns the sum of two usages.
+func (u Usage) Add(o Usage) Usage {
+	return Usage{
+		InputTokens:      u.InputTokens + o.InputTokens,
+		OutputTokens:     u.OutputTokens + o.OutputTokens,
+		CacheReadTokens:  u.CacheReadTokens + o.CacheReadTokens,
+		CacheWriteTokens: u.CacheWriteTokens + o.CacheWriteTokens,
+	}
 }
 
 // Clock gives the current time. Time rules never read the system clock.

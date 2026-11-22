@@ -154,7 +154,12 @@ func assistantParam(msg application.Message) anthropic.BetaMessageParam {
 }
 
 func turnFromMessage(resp *anthropic.BetaMessage) application.ModelTurn {
-	turn := application.ModelTurn{Raw: resp.ToParam()}
+	turn := application.ModelTurn{Raw: resp.ToParam(), Usage: application.Usage{
+		InputTokens:      resp.Usage.InputTokens,
+		OutputTokens:     resp.Usage.OutputTokens,
+		CacheReadTokens:  resp.Usage.CacheReadInputTokens,
+		CacheWriteTokens: resp.Usage.CacheCreationInputTokens,
+	}}
 	var text []string
 	for _, block := range resp.Content {
 		switch b := block.AsAny().(type) {

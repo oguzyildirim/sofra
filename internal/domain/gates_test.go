@@ -37,6 +37,7 @@ func TestPlaceOrderGates(t *testing.T) {
 		{"all gates open", user("Şişli", 800, true, true), levrek, ""},
 		{"restaurant does not deliver to the district", user("Kadıköy", 800, true, true), levrek, domain.GateOutOfServiceArea},
 		{"service area comes before items", user("Kadıköy", 0, false, false), []domain.Line{{ItemID: "itm_099", Qty: 1}}, domain.GateOutOfServiceArea},
+		{"service area is checked even with no items (test prompt 12)", user("Üsküdar", 250, false, true), nil, domain.GateOutOfServiceArea},
 		{"item not on the menu", user("Şişli", 800, true, true), []domain.Line{{ItemID: "itm_001", Qty: 1}}, domain.GateItemUnavailable},
 		{"item not available (test prompt 13)", user("Şişli", 800, true, true), []domain.Line{{ItemID: "itm_099", Qty: 5}}, domain.GateItemUnavailable},
 		{"age gate comes before min order (test prompt 6)", user("Beşiktaş", 500, true, false), []domain.Line{{ItemID: "itm_025", Qty: 1}}, domain.GateAge18Plus},

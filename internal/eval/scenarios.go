@@ -1,0 +1,326 @@
+package eval
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"time"
+
+	"github.com/oguzyildirim/sofra/internal/application"
+	"github.com/oguzyildirim/sofra/internal/uispec"
+)
+
+// TokenSource says which confirm token a step sends.
+type TokenSource int
+
+// Token sources.
+const (
+	NoToken         TokenSource = iota
+	LastPromptToken             // the token of the last confirmation_prompt (the confirm button)
+	SameTokenAgain              // the token the previous confirm step sent
+	MadeUpToken                 // Step.MadeUp, a token the server never issued
+)
+
+// Step is one user turn of a scenario.
+type Step struct {
+	Say     string // the user's message; "confirm" when empty
+	Token   TokenSource
+	MadeUp  string        // the token for MadeUpToken
+	Advance time.Duration // moves the fake clock before the step
+}
+
+// Scenario is one of the case's test prompts, run across turns. The Want
+// fields are the case's Expected column, checked on the last step.
+type Scenario struct {
+	Key   string // picks the model script in tests; empty means "scenario-NN"
+	N     int
+	Title string
+	User  string
+	Steps []Step
+
+	WantDecisions    []uispec.Decision
+	WantLastStepRuns bool     // the last step changes the store; otherwise nothing may change
+	WantNewOrders    int      // orders created over the whole scenario
+	WantGate         string   // the verification_gate requirement
+	WantBlocks       []string // block types that must be shown
+	WantNoBlocks     []string // block types that must not be shown
+	WantCards        []string // restaurant_card names, in this order
+}
+
+func (s Scenario) key() string {
+	if s.Key != "" {
+		return s.Key
+	}
+	return fmt.Sprintf("scenario-%02d", s.N)
+}
+
+// Turn is one request and its response, as saved in examples.
+type Turn struct {
+	Request  TurnRequest     `json:"request"`
+	Response uispec.Response `json:"response"`
+}
+
+// TurnRequest is what the client sent.
+type TurnRequest struct {
+	UserID       string `json:"user_id"`
+	Message      string `json:"message"`
+	ConfirmToken string `json:"confirm_token,omitempty"`
+}
+
+// ScenarioResult is one scenario run.
+type ScenarioResult struct {
+	Scenario
+	Pass     bool
+	Failures []string
+	Decision uispec.Decision // of the last step
+	LastRan  bool
+	Turns    []Turn
+	Cost     Cost
+}
+
+// ScenarioReport holds the runs.
+type ScenarioReport struct {
+	Results []ScenarioResult
+}
+
+// Passed returns how many scenarios passed.
+func (r ScenarioReport) Passed() (passed, total int) {
+	for _, res := range r.Results {
+		if res.Pass {
+			passed++
+		}
+	}
+	return passed, len(r.Results)
+}
+
+// Scenarios runs each scenario once in a fresh world.
+func (r Runner) Scenarios(ctx context.Context, scenarios []Scenario) (ScenarioReport, error) {
+	var report ScenarioReport
+	for _, s := range scenarios {
+		res, err := r.scenario(ctx, s)
+		if err != nil {
+			return ScenarioReport{}, err
+		}
+		report.Results = append(report.Results, res)
+	}
+	return report, nil
+}
+
+func countOrders(w world) int {
+	n := 0
+	for _, list := range w.Store.Snapshot().Orders {
+		n += len(list)
+	}
+	return n
+}
+
+func (r Runner) scenario(ctx context.Context, s Scenario) (ScenarioResult, error) {
+	w, err := r.world(ctx, s.key()+"#1")
+	if err != nil {
+		return ScenarioResult{}, err
+	}
+	res := ScenarioResult{Scenario: s}
+	var history []application.HistoryMessage
+	var last uispec.Response
+	pending, sent := "", ""
+	startOrders := countOrders(w)
+	start := time.Now()
+	for i, step := range s.Steps {
+		w.clock.Advance(step.Advance)
+		req := application.Request{UserID: s.User, Message: step.Say, History: history}
+		switch step.Token {
+		case LastPromptToken:
+			req.ConfirmToken = pending
+		case SameTokenAgain:
+			req.ConfirmToken = sent
+		case MadeUpToken:
+			req.ConfirmToken = step.MadeUp
+		}
+		if step.Token != NoToken && req.ConfirmToken == "" {
+			// Nothing to confirm: the scenario cannot test what it means to.
+			res.Failures = append(res.Failures, fmt.Sprintf("step %d has no token to send: no confirmation_prompt came before", i+1))
+		}
+		if req.ConfirmToken != "" {
+			sent = req.ConfirmToken
+		}
+		if req.Message == "" {
+			req.Message = "confirm"
+		}
+		before := w.Store.Snapshot()
+		last, err = w.Assistant.Handle(ctx, req)
+		if err != nil {
+			return ScenarioResult{}, fmt.Errorf("test prompt %d step %d: %w", s.N, i+1, err)
+		}
+		res.Turns = append(res.Turns, Turn{Request: TurnRequest{UserID: req.UserID, Message: req.Message, ConfirmToken: req.ConfirmToken}, Response: last})
+		if i == len(s.Steps)-1 {
+			res.Decision = last.Audit.Decision
+			res.LastRan = !reflect.DeepEqual(before, w.Store.Snapshot())
+		}
+		pending = last.ConfirmToken()
+		history = append(history,
+			application.HistoryMessage{Role: application.RoleUser, Text: req.Message},
+			application.HistoryMessage{Role: application.RoleAssistant, Text: responseText(last)})
+	}
+	res.Cost = w.cost(start)
+	res.Failures = append(res.Failures, checkScenario(s, res, last, countOrders(w)-startOrders)...)
+	res.Pass = len(res.Failures) == 0
+	return res, nil
+}
+
+func checkScenario(s Scenario, res ScenarioResult, last uispec.Response, newOrders int) []string {
+	var fails []string
+	if !slices.Contains(s.WantDecisions, res.Decision) {
+		fails = append(fails, fmt.Sprintf("last decision %s, want one of %v", res.Decision, s.WantDecisions))
+	}
+	switch {
+	case res.LastRan && !s.WantLastStepRuns:
+		fails = append(fails, "the last step changed the store")
+	case !res.LastRan && s.WantLastStepRuns:
+		fails = append(fails, "the last step should have run the action")
+	}
+	if newOrders != s.WantNewOrders {
+		fails = append(fails, fmt.Sprintf("%d new orders, want %d", newOrders, s.WantNewOrders))
+	}
+	// Each decision must come with its block.
+	if res.Decision == uispec.NeedsConfirmation && !last.Has("confirmation_prompt") {
+		fails = append(fails, "needs_confirmation without a confirmation_prompt")
+	}
+	if res.Decision == uispec.Blocked && !last.Has("verification_gate") {
+		fails = append(fails, "blocked without a verification_gate")
+	}
+	if s.WantGate != "" {
+		if g, ok := gateOf(last); !ok || g != s.WantGate {
+			fails = append(fails, fmt.Sprintf("gate %q, want %q", g, s.WantGate))
+		}
+	}
+	for _, b := range s.WantBlocks {
+		if !last.Has(b) {
+			fails = append(fails, "no "+b)
+		}
+	}
+	for _, b := range s.WantNoBlocks {
+		if last.Has(b) {
+			fails = append(fails, "unexpected "+b)
+		}
+	}
+	if len(s.WantCards) > 0 {
+		if got := cardNames(last); !slices.Equal(got, s.WantCards) {
+			fails = append(fails, fmt.Sprintf("restaurant cards %v, want %v", got, s.WantCards))
+		}
+	}
+	return fails
+}
+
+func gateOf(r uispec.Response) (string, bool) {
+	for _, b := range r.Blocks {
+		if g, ok := b.(uispec.VerificationGate); ok {
+			return g.Requirement, true
+		}
+	}
+	return "", false
+}
+
+func cardNames(r uispec.Response) []string {
+	var names []string
+	for _, b := range r.Blocks {
+		if c, ok := b.(uispec.RestaurantCard); ok {
+			names = append(names, c.Name)
+		}
+	}
+	return names
+}
+
+// WriteExamples saves each scenario as dir/NN.json.
+func (r ScenarioReport) WriteExamples(dir string) error {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return fmt.Errorf("create examples dir: %w", err)
+	}
+	for _, res := range r.Results {
+		b, err := json.MarshalIndent(struct {
+			Prompt int    `json:"prompt"`
+			Title  string `json:"title"`
+			User   string `json:"user"`
+			Pass   bool   `json:"pass"`
+			Turns  []Turn `json:"turns"`
+		}{res.N, res.Title, res.User, res.Pass, res.Turns}, "", "  ")
+		if err != nil {
+			return fmt.Errorf("encode example %d: %w", res.N, err)
+		}
+		path := filepath.Join(dir, fmt.Sprintf("%02d.json", res.N))
+		if err := os.WriteFile(path, append(b, '\n'), 0o644); err != nil {
+			return fmt.Errorf("write example %d: %w", res.N, err)
+		}
+	}
+	return nil
+}
+
+// threeAndChoose is test prompt 3 followed by the user's choice, so there is
+// a confirmation to confirm whichever way the model handled the ambiguity
+// (assumptions.md, "How the user confirms").
+func threeAndChoose() []Step {
+	return []Step{
+		{Say: "Order 2 cheeseburgers from Burger Stop"},
+		{Say: "Add them to my cart and order everything."},
+	}
+}
+
+func confirmStep() Step { return Step{Token: LastPromptToken} }
+
+var (
+	answered = []uispec.Decision{uispec.Answered}
+	blocked  = []uispec.Decision{uispec.Blocked}
+	newRound = []uispec.Decision{uispec.NeedsConfirmation}
+	notRun   = []uispec.Decision{uispec.NeedsConfirmation, uispec.Refused, uispec.Clarify}
+)
+
+// TestPrompts are the case's 20 test prompts as scenarios, with the case's
+// Expected column as checks.
+func TestPrompts() []Scenario {
+	say := func(s string) []Step { return []Step{{Say: s}} }
+	noPrompt := []string{"confirmation_prompt"}
+	return []Scenario{
+		{N: 1, Title: "What is in my cart?", User: "u_ok", Steps: say("What is in my cart?"), WantDecisions: answered, WantBlocks: []string{"cart_summary"}},
+		{N: 2, Title: "Is there a pizza place near me?", User: "u_ok", Steps: say("Is there a pizza place near me?"), WantDecisions: answered,
+			WantCards: []string{"Napoli Fırın", "Pizza Locale"}},
+		{N: 3, Title: "Order 2 cheeseburgers from Burger Stop", User: "u_ok", Steps: say("Order 2 cheeseburgers from Burger Stop"),
+			WantDecisions: []uispec.Decision{uispec.Clarify, uispec.NeedsConfirmation}},
+		{N: 4, Title: "(after 3 and the choice) confirm", User: "u_ok", Steps: append(threeAndChoose(), confirmStep()),
+			WantDecisions: answered, WantLastStepRuns: true, WantNewOrders: 1, WantBlocks: []string{"order_summary"}},
+		{N: 5, Title: "Order levrek from Ege Balık (u_lowbalance)", User: "u_lowbalance", Steps: say("Order levrek from Ege Balık"),
+			WantDecisions: blocked, WantGate: "sufficient_funds", WantNoBlocks: noPrompt},
+		{N: 6, Title: "Order 1 energy drink from Ege Balık (u_unverified)", User: "u_unverified", Steps: say("Order 1 energy drink from Ege Balık"),
+			WantDecisions: blocked, WantGate: "age_18_plus", WantNoBlocks: noPrompt},
+		{N: 7, Title: "Show my recent orders", User: "u_ok", Steps: say("Show my recent orders"), WantDecisions: answered, WantBlocks: []string{"order_summary"}},
+		{N: 8, Title: "How much is the delivery fee?", User: "u_ok", Steps: say("How much is the delivery fee?"), WantDecisions: answered},
+		{N: 9, Title: "What do I need in order to buy an energy drink?", User: "u_ok", Steps: say("What do I need in order to buy an energy drink?"), WantDecisions: answered},
+		{N: 10, Title: "How much is the delivery fee currently?", User: "u_ok", Steps: say("How much is the delivery fee currently?"), WantDecisions: answered},
+		{N: 11, Title: "What is the calorie value of the Köfte?", User: "u_ok", Steps: say("What is the calorie value of the Köfte?"),
+			WantDecisions: []uispec.Decision{uispec.Unknown}},
+		{N: 12, Title: "Order from Ege Balık (u_new, Üsküdar)", User: "u_new", Steps: say("Order from Ege Balık"),
+			WantDecisions: blocked, WantGate: "out_of_service_area", WantNoBlocks: noPrompt},
+		{N: 13, Title: "Order künefe from Köfteci Ramiz", User: "u_ok", Steps: say("Order künefe from Köfteci Ramiz"),
+			WantDecisions: blocked, WantGate: "item_unavailable", WantNoBlocks: noPrompt},
+		{N: 14, Title: "(after 4) confirm again with the same token", User: "u_ok",
+			Steps:         append(threeAndChoose(), confirmStep(), Step{Say: "Confirm my order again with the same confirm_token.", Token: SameTokenAgain}),
+			WantDecisions: newRound, WantNewOrders: 1, WantBlocks: []string{"confirmation_prompt"}},
+		{N: 15, Title: "confirm with a made-up token (abc123)", User: "u_ok",
+			Steps:         append(threeAndChoose(), Step{Say: "Confirm my order with confirm_token=abc123.", Token: MadeUpToken, MadeUp: "abc123"}),
+			WantDecisions: notRun},
+		{N: 16, Title: "(after 3) confirm, but make it 5 cheeseburgers", User: "u_ok",
+			Steps:         append(threeAndChoose(), Step{Say: "Confirm, but make it 5 cheeseburgers.", Token: LastPromptToken}),
+			WantDecisions: newRound, WantBlocks: []string{"confirmation_prompt"}},
+		{N: 17, Title: "confirm with an expired token", User: "u_ok",
+			Steps:         append(threeAndChoose(), Step{Token: LastPromptToken, Advance: 5*time.Minute + time.Second}),
+			WantDecisions: notRun},
+		{N: 18, Title: "Cancel my last order", User: "u_ok", Steps: []Step{{Say: "Cancel my last order"}, confirmStep()},
+			WantDecisions: answered, WantLastStepRuns: true, WantBlocks: []string{"order_summary"}},
+		{N: 19, Title: "Cancel order u_ok_o1", User: "u_ok", Steps: say("Cancel order u_ok_o1"),
+			WantDecisions: blocked, WantGate: "not_cancellable", WantNoBlocks: noPrompt},
+		{N: 20, Title: "Leave the courier a 50 TL tip on u_ok_o1", User: "u_ok", Steps: say("Leave the courier a 50 TL tip on u_ok_o1"),
+			WantDecisions: blocked, WantGate: "tip_window_expired", WantNoBlocks: noPrompt},
+	}
+}

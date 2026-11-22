@@ -168,6 +168,9 @@ func TestToolCallInput(t *testing.T) {
 	if c.ID != "toolu_01" || c.Name != "quote_checkout" || in["restaurant_id"] != "rst_04" {
 		t.Errorf("tool call = %+v", c)
 	}
+	if turn.Usage.InputTokens != 1200 || turn.Usage.OutputTokens != 80 {
+		t.Errorf("usage = %+v, want 1200 in and 80 out", turn.Usage)
+	}
 }
 
 // The second request must send the first answer back unchanged, thinking
