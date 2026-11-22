@@ -38,6 +38,8 @@ type Deps struct {
 	Restaurants   domain.Restaurants
 	Carts         domain.Carts
 	Orders        domain.Orders
+	Confirmations domain.Confirmations
+	UnitOfWork    domain.UnitOfWork
 	Retriever     Retriever
 	Checkout      domain.Checkout
 	Validator     *uispec.Validator
@@ -53,8 +55,11 @@ type Assistant struct {
 	restaurants domain.Restaurants
 	carts       domain.Carts
 	orders      domain.Orders
+	confirms    domain.Confirmations
+	uow         domain.UnitOfWork
 	retriever   Retriever
 	checkout    domain.Checkout
+	gates       domain.OrderGates
 	validator   *uispec.Validator
 	maxCalls    int
 	tools       map[string]tool
@@ -75,8 +80,11 @@ func NewAssistant(ctx context.Context, d Deps) (*Assistant, error) {
 		restaurants: d.Restaurants,
 		carts:       d.Carts,
 		orders:      d.Orders,
+		confirms:    d.Confirmations,
+		uow:         d.UnitOfWork,
 		retriever:   d.Retriever,
 		checkout:    d.Checkout,
+		gates:       domain.NewOrderGates(d.Checkout),
 		validator:   d.Validator,
 		maxCalls:    d.MaxModelCalls,
 		tools:       map[string]tool{},
@@ -88,6 +96,7 @@ func NewAssistant(ctx context.Context, d Deps) (*Assistant, error) {
 	if err != nil {
 		return nil, err
 	}
+	tools = append(tools, a.commandTools()...)
 	for _, t := range tools {
 		a.tools[t.spec.Name] = t
 		a.specs = append(a.specs, t.spec)
@@ -108,6 +117,14 @@ type turn struct {
 	// docs are the KB documents retrieved in this turn, in the order they
 	// were first retrieved.
 	docs []domain.Doc
+	// confirmToken came with the request from the client. The model never
+	// sees it.
+	confirmToken string
+	// outcome is the result of the one sensitive command of this turn.
+	outcome *outcome
+	// commandErr is the last error a command returned to the model, when no
+	// command produced an outcome.
+	commandErr string
 }
 
 func newTurn(userID string) *turn {
@@ -170,11 +187,15 @@ func (a *Assistant) Handle(ctx context.Context, req Request) (uispec.Response, e
 		return uispec.Response{}, fmt.Errorf("check user: %w", err)
 	}
 	t := newTurn(req.UserID)
+	t.confirmToken = req.ConfirmToken
 	msgs := make([]Message, 0, len(req.History)+1)
 	for _, h := range req.History {
 		msgs = append(msgs, Message{Role: h.Role, Text: h.Text})
 	}
 	msgs = append(msgs, Message{Role: RoleUser, Text: req.Message})
+	if note := a.confirmNote(ctx, t); note != "" {
+		msgs = append(msgs, Message{Role: RoleSystem, Text: note})
+	}
 
 	for range a.maxCalls {
 		mt, err := a.model.Next(ctx, ModelRequest{System: systemPrompt, Tools: a.specs, Messages: msgs})
@@ -238,11 +259,15 @@ func (a *Assistant) runTool(ctx context.Context, t *turn, c ToolCall) ToolResult
 	}
 	env, err := tl.run(ctx, t, c.Input)
 	if err != nil {
+		msg := "the tool failed; do not retry it"
 		var te toolError
 		if errors.As(err, &te) {
-			return errorResult(c.ID, te.msg)
+			msg = te.msg
 		}
-		return errorResult(c.ID, "the tool failed; do not retry it")
+		if tl.command {
+			t.commandErr = msg
+		}
+		return errorResult(c.ID, msg)
 	}
 	content, err := marshalCompact(env)
 	if err != nil {
@@ -264,6 +289,13 @@ func (a *Assistant) build(t *turn, in respondInput) uispec.Response {
 			blocks = append(blocks, b)
 		}
 	}
+	switch {
+	case t.outcome != nil:
+		blocks = append(blocks, t.outcome.block)
+	case t.commandErr != "" && in.Decision == uispec.Answered:
+		// A command failed and nothing ran: say so with an error block.
+		blocks = append(blocks, uispec.NewError("action_failed", "The action did not run: "+t.commandErr))
+	}
 	if len(in.Chips) > 0 {
 		blocks = append(blocks, uispec.NewSuggestedActions(in.Chips))
 	}
@@ -275,6 +307,16 @@ func (a *Assistant) build(t *turn, in respondInput) uispec.Response {
 	searched := slices.Contains(t.tools, knowledgeToolName)
 	if decision == uispec.Answered && len(docs) == 0 && (len(in.KBDocIDs) > 0 || searched) {
 		decision, reason = uispec.Unknown, "no document retrieved in this turn supports the answer"
+	}
+	switch {
+	case t.outcome != nil:
+		// What really happened in the trusted layer decides.
+		decision, reason = t.outcome.decision, t.outcome.reason
+	case t.commandErr != "" && decision == uispec.Answered:
+		decision, reason = uispec.Refused, "the action failed and did not run"
+	case t.confirmToken != "" && decision == uispec.Answered:
+		// The user pressed confirm but no action ran: never "answered".
+		decision, reason = uispec.Refused, "the confirmation did not run any action"
 	}
 	return uispec.Response{
 		Version: uispec.Version,
@@ -299,6 +341,16 @@ func (a *Assistant) finish(t *turn, r uispec.Response) uispec.Response {
 }
 
 func (a *Assistant) fallback(t *turn, code, msg string) uispec.Response {
+	if t.outcome != nil {
+		// A command already ran or stopped in this turn: report it, not a
+		// generic "nothing was done". If even that response fails the schema,
+		// the fixed fallback below is the last safe answer, so the
+		// validation error is not returned.
+		r := a.build(t, respondInput{Markdown: t.outcome.text, Decision: uispec.Answered})
+		if err := a.validator.Validate(r); err == nil {
+			return r
+		}
+	}
 	r := uispec.Fallback(t.userID, code, msg, t.tools)
 	r.Audit.Intent = t.intent()
 	return r

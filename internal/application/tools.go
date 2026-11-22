@@ -34,6 +34,8 @@ type envelope struct {
 type tool struct {
 	spec ToolSpec
 	run  func(ctx context.Context, t *turn, input json.RawMessage) (envelope, error)
+	// command marks a sensitive tool (place_order, cancel_order, add_tip).
+	command bool
 }
 
 // decodeInput decodes a tool input strictly: unknown fields are an error.

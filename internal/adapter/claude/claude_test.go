@@ -257,3 +257,20 @@ func toJSON(t *testing.T, v any) string {
 	}
 	return string(b)
 }
+
+func TestSystemNoteIsSentAsASystemMessage(t *testing.T) {
+	t.Parallel()
+	api, m := newFakeAPI(t, "end_turn.json")
+	_, err := m.Next(context.Background(), application.ModelRequest{Tools: tools, Messages: []application.Message{
+		{Role: application.RoleUser, Text: "confirm"},
+		{Role: application.RoleSystem, Text: "The user pressed confirm for place_order."},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sent := api.bodies[0]["messages"].([]any)
+	note := sent[1].(map[string]any)
+	if note["role"] != "system" || !strings.Contains(toJSON(t, note["content"]), "pressed confirm") {
+		t.Errorf("note = %v, want a role system message", note)
+	}
+}

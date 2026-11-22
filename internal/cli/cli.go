@@ -117,15 +117,17 @@ func newAssistant(ctx context.Context, env Env) (*application.Assistant, error) 
 		return nil, fmt.Errorf("create validator: %w", err)
 	}
 	a, err := application.NewAssistant(ctx, application.Deps{
-		Model:       model,
-		Clock:       clock.NewRunning(cfg.Now, time.Now),
-		Users:       store.Users(),
-		Restaurants: store.Restaurants(),
-		Carts:       store.Carts(),
-		Orders:      store.Orders(),
-		Retriever:   index,
-		Checkout:    domain.NewCheckout(domain.CurrentDeliveryPolicy()),
-		Validator:   validator,
+		Model:         model,
+		Clock:         clock.NewRunning(cfg.Now, time.Now),
+		Users:         store.Users(),
+		Restaurants:   store.Restaurants(),
+		Carts:         store.Carts(),
+		Orders:        store.Orders(),
+		Confirmations: store.Confirmations(),
+		UnitOfWork:    store,
+		Retriever:     index,
+		Checkout:      domain.NewCheckout(domain.CurrentDeliveryPolicy()),
+		Validator:     validator,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create assistant: %w", err)

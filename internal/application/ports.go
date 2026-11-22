@@ -38,6 +38,10 @@ type Role string
 const (
 	RoleUser      Role = "user"
 	RoleAssistant Role = "assistant"
+	// RoleSystem is an operator note in the middle of the conversation. Only
+	// Go writes it, so a user cannot fake one. It always directly follows a
+	// user message.
+	RoleSystem Role = "system"
 )
 
 // Message is one entry in the conversation sent to the model.

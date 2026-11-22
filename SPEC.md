@@ -274,7 +274,9 @@ Gates, in order:
   `order_summary`, `confirmation_prompt`, `verification_gate`, `error`.
 - Block order: `text`, data blocks, gate or confirmation, chips.
 - Clarify: a question in `text`, one `cart_summary` per choice built from a
-  quote of this turn, and the choices as chips. No new block type.
+  quote of this turn, and the choices as chips. No new block type. The cards
+  are prompt guidance, not a Go check: Go cannot tell from tool calls when a
+  choice changes the amount, so it checks only for at least 2 chips.
 - Schema change: only `audit.kb_doc_ids` (ordered string list) is added;
   `audit` becomes strict. `version` stays "1".
 - Decision: Go sets it from command results (`blocked`, `needs_confirmation`,
@@ -283,7 +285,7 @@ Gates, in order:
   give an `error` block with `refused`.
 - Go checks before returning: confirmation only with `needs_confirmation`,
   gate only with `blocked`, never both; a new-transaction `order_summary` only
-  after `Done`; `clarify` needs chips (and cart cards when money differs);
+  after `Done`; `clarify` needs at least 2 chips;
   every response passes the schema, otherwise a fixed `error` response that
   passes the schema by construction. Order notes are not shown.
 

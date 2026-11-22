@@ -112,8 +112,16 @@ func toolParams(specs []application.ToolSpec) ([]anthropic.BetaToolUnionParam, e
 func messageParams(msgs []application.Message) []anthropic.BetaMessageParam {
 	out := make([]anthropic.BetaMessageParam, 0, len(msgs))
 	for _, msg := range msgs {
-		if msg.Role == application.RoleAssistant {
+		switch msg.Role {
+		case application.RoleAssistant:
 			out = append(out, assistantParam(msg))
+			continue
+		case application.RoleSystem:
+			// A mid-conversation system message: the operator channel, which
+			// user text cannot imitate.
+			out = append(out, anthropic.BetaMessageParam{OfSystem: &anthropic.BetaSystemMessageParam{
+				Content: []anthropic.BetaSystemMessageParamContentUnion{{OfText: &anthropic.BetaTextBlockParam{Text: msg.Text}}},
+			}})
 			continue
 		}
 		var blocks []anthropic.BetaContentBlockParamUnion

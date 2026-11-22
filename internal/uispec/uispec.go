@@ -88,6 +88,15 @@ type ConfirmationPrompt struct {
 	ExpiresAt    string         `json:"expires_at"`
 }
 
+// VerificationGate tells the user an action stopped at a gate. The action
+// was not run.
+type VerificationGate struct {
+	Type        string `json:"type"`
+	Requirement string `json:"requirement"`
+	Reason      string `json:"reason"`
+	CTA         string `json:"cta"`
+}
+
 // RestaurantCard shows one restaurant.
 type RestaurantCard struct {
 	Type           string  `json:"type"`
@@ -129,6 +138,7 @@ func (CartSummary) isBlock()        {}
 func (SuggestedActions) isBlock()   {}
 func (Error) isBlock()              {}
 func (ConfirmationPrompt) isBlock() {}
+func (VerificationGate) isBlock()   {}
 
 // NewText returns a text block.
 func NewText(markdown string) Text { return Text{Type: "text", Markdown: markdown} }

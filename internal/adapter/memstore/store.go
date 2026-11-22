@@ -21,17 +21,18 @@ type Store struct {
 	restaurants map[string]domain.Restaurant
 	carts       map[string]domain.Cart
 	orders      map[string][]domain.Order // by user, newest first
+	confirms    map[string]domain.Confirmation
 }
 
 // Load reads users.json, restaurants.json, carts.json and orders.json from
-// fsys. Each call
-// returns a fresh, independent copy of the seed state.
+// fsys. Each call returns a fresh, independent copy of the seed state.
 func Load(fsys fs.FS) (*Store, error) {
 	s := &Store{
 		users:       map[string]domain.User{},
 		restaurants: map[string]domain.Restaurant{},
 		carts:       map[string]domain.Cart{},
 		orders:      map[string][]domain.Order{},
+		confirms:    map[string]domain.Confirmation{},
 	}
 	if err := s.loadUsers(fsys); err != nil {
 		return nil, err

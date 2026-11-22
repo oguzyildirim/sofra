@@ -125,10 +125,65 @@ type Order struct {
 	// Note is free text written by a user. It is untrusted data: it may be
 	// quoted, never obeyed.
 	Note string
+	// The fields below are set for orders placed through the assistant.
+	Items          []Line
+	Payment        PaymentPlan
+	IdempotencyKey string
 }
 
 // Orders reads orders.
 type Orders interface {
 	// ListByUser returns the user's orders, newest first.
 	ListByUser(ctx context.Context, userID string) ([]Order, error)
+}
+
+// ErrDuplicateKey means an order with the same idempotency_key exists.
+var ErrDuplicateKey = errors.New("an order with this idempotency key already exists")
+
+// Confirmations reads token records.
+type Confirmations interface {
+	Get(ctx context.Context, token string) (Confirmation, error)
+}
+
+// Tx is the view of the store inside a unit of work. Changes become visible
+// only when the unit of work succeeds.
+type Tx interface {
+	User(id string) (User, error)
+	SaveUser(u User)
+	Cart(userID string) (Cart, error)
+	SaveCart(c Cart)
+	Confirmation(token string) (Confirmation, error)
+	// ConfirmationsOf returns the user's token records.
+	ConfirmationsOf(userID string) []Confirmation
+	SaveConfirmation(c Confirmation)
+	OrderByKey(idempotencyKey string) (Order, bool)
+	// AddOrder stores a new order; it fails with ErrDuplicateKey when the
+	// key is already used.
+	AddOrder(o Order) error
+}
+
+// UnitOfWork runs fn so that all its changes happen together or not at all.
+// Spending a token and running its action always share one unit of work.
+// fn must use only the Tx it is given.
+type UnitOfWork interface {
+	Do(ctx context.Context, fn func(Tx) error) error
+}
+
+// ContainedIn reports whether every cart line is part of an order with these
+// items at this restaurant. An empty cart is never contained.
+func (c Cart) ContainedIn(restaurantID string, items []Line) bool {
+	if c.Empty() || c.RestaurantID != restaurantID {
+		return false
+	}
+	ordered := map[string]int{}
+	for _, l := range items {
+		ordered[l.ItemID] += l.Qty
+	}
+	for _, l := range c.Lines {
+		if ordered[l.ItemID] < l.Qty {
+			return false
+		}
+		ordered[l.ItemID] -= l.Qty
+	}
+	return true
 }

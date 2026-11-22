@@ -30,7 +30,8 @@ change.
 JSON output turns it back into TL.
 
 **Why:** Money checks like `wallet >= total` and `subtotal >= 250` must be
-exact. Floats can make small rounding errors.
+exact. Floats can make small rounding errors. Totals come only from
+`Checkout.Quote`; `PlanPayment` only splits a total between wallet and card.
 
 ### Claude with my own agent loop
 
@@ -117,8 +118,10 @@ writes could run an order twice or lose it.
 
 A token is 128 random bits; it is valid only if its record exists, is
 `pending`, has not expired, and its canonical parameters match. I don't sign
-tokens, because the record already gives every guarantee. When the parameters
-change, the old token is voided and a new one is issued.
+tokens, because the record already gives every guarantee. A user has at most
+one pending token per action: issuing a new confirmation voids the older ones.
+A token that comes with a request but does not run its action (changed params,
+or a gate now closed) is voided too.
 
 ### Safety by missing tools
 

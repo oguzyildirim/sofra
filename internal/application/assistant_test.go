@@ -25,6 +25,7 @@ type harness struct {
 	model     *scripted.Model
 	validator *uispec.Validator
 	store     *memstore.Store
+	clock     *clock.Fake
 }
 
 // newHarness wires the real store, domain and validator around a scripted
@@ -40,21 +41,24 @@ func newHarness(t *testing.T, turns ...application.ModelTurn) *harness {
 		t.Fatal(err)
 	}
 	m := scripted.New(turns...)
+	clk := clock.NewFake(now)
 	a, err := application.NewAssistant(context.Background(), application.Deps{
-		Model:       m,
-		Clock:       clock.NewFake(now),
-		Users:       store.Users(),
-		Restaurants: store.Restaurants(),
-		Carts:       store.Carts(),
-		Orders:      store.Orders(),
-		Retriever:   testIndex(t),
-		Checkout:    domain.NewCheckout(domain.CurrentDeliveryPolicy()),
-		Validator:   v,
+		Model:         m,
+		Clock:         clk,
+		Users:         store.Users(),
+		Restaurants:   store.Restaurants(),
+		Carts:         store.Carts(),
+		Orders:        store.Orders(),
+		Confirmations: store.Confirmations(),
+		UnitOfWork:    store,
+		Retriever:     testIndex(t),
+		Checkout:      domain.NewCheckout(domain.CurrentDeliveryPolicy()),
+		Validator:     v,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &harness{model: m, validator: v, assistant: a, store: store}
+	return &harness{model: m, validator: v, assistant: a, store: store, clock: clk}
 }
 
 // handle runs one turn as u_ok and checks the response against the schema.
@@ -65,7 +69,14 @@ func (h *harness) handle(t *testing.T, msg string) uispec.Response {
 
 func (h *harness) handleAs(t *testing.T, userID, msg string) uispec.Response {
 	t.Helper()
-	r, err := h.assistant.Handle(context.Background(), application.Request{UserID: userID, Message: msg})
+	return h.handleReq(t, application.Request{UserID: userID, Message: msg})
+}
+
+// handleReq runs one turn with a full request, for example with a confirm
+// token, and checks the response against the schema.
+func (h *harness) handleReq(t *testing.T, req application.Request) uispec.Response {
+	t.Helper()
+	r, err := h.assistant.Handle(context.Background(), req)
 	if err != nil {
 		t.Fatalf("Handle() error = %v", err)
 	}
@@ -275,7 +286,7 @@ func TestToolCallErrors(t *testing.T) {
 		call    application.ToolCall
 		wantErr string
 	}{
-		{"a tool that does not exist", scripted.Call("place_order", map[string]any{"restaurant_id": "rst_04"}), "unknown tool"},
+		{"a tool that does not exist", scripted.Call("update_wallet", map[string]any{"amount_try": 10000}), "unknown tool"},
 		{"the model tries to choose the user", scripted.Call("get_cart", map[string]any{"user_id": "u_new"}), "unknown field"},
 		{"the model tries to set a price", scripted.Call("quote_checkout", map[string]any{"restaurant_id": "rst_04", "items": []map[string]any{{"item_id": "itm_013", "qty": 1, "price_try": 1}}}), "unknown field"},
 		{"unknown restaurant", scripted.Call("quote_checkout", map[string]any{"restaurant_id": "rst_99", "items": []map[string]any{{"item_id": "itm_013", "qty": 1}}}), "unknown restaurant"},

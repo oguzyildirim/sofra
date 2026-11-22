@@ -193,3 +193,33 @@ func TestEvalPrintsRetrievalMetricsWithoutAModel(t *testing.T) {
 		t.Errorf("rows without expected documents must not be scored:\n%s", report)
 	}
 }
+
+// /confirm sends the token of the last confirmation_prompt with the next
+// request; the order runs on that turn, once.
+func TestChatConfirmSendsTheLastToken(t *testing.T) {
+	t.Parallel()
+	items := []map[string]any{{"item_id": "itm_013", "qty": 2}}
+	order := scripted.Tools(scripted.Call("place_order", map[string]any{"restaurant_id": "rst_04", "items": items}))
+	m := scripted.New(
+		order, scripted.Respond(scripted.RespondInput{Markdown: "Please confirm.", Decision: "answered"}),
+		order, scripted.Respond(scripted.RespondInput{Markdown: "Placed.", Decision: "answered"}),
+	)
+	r := run(t, m, "order 2 cheeseburgers only\n/confirm\n/confirm\n", nil, "chat")
+	if r.code != 0 {
+		t.Fatalf("exit %d, stderr %s", r.code, r.stderr)
+	}
+	got := responses(t, r.stdout)
+	if len(got) != 2 {
+		t.Fatalf("printed %d responses, want 2 (the second /confirm has no pending token)", len(got))
+	}
+	if d := got[0]["audit"].(map[string]any)["decision"]; d != "needs_confirmation" {
+		t.Errorf("first decision = %v", d)
+	}
+	second := got[1]
+	if d := second["audit"].(map[string]any)["decision"]; d != "answered" || !strings.Contains(r.stdout, `"order_summary"`) {
+		t.Errorf("second decision = %v; want the order placed", d)
+	}
+	if !strings.Contains(r.stderr, "nothing to confirm") {
+		t.Errorf("the second /confirm should have nothing to confirm: %q", r.stderr)
+	}
+}
