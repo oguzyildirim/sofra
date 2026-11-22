@@ -60,6 +60,18 @@ func (r Restaurant) Item(id string) (MenuItem, bool) {
 	return MenuItem{}, false
 }
 
+// Cuisines returns the distinct cuisines of the restaurants, sorted.
+func Cuisines(rs []Restaurant) []string {
+	out := []string{}
+	for _, r := range rs {
+		if !slices.Contains(out, r.Cuisine) {
+			out = append(out, r.Cuisine)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
 // Line is one requested item and its quantity.
 type Line struct {
 	ItemID string
@@ -90,4 +102,33 @@ type Restaurants interface {
 // Carts reads carts. A user without a cart has an empty one.
 type Carts interface {
 	Get(ctx context.Context, userID string) (Cart, error)
+}
+
+// OrderStatus is the state of an order.
+type OrderStatus string
+
+// Order statuses. An order can be cancelled only while it is received.
+const (
+	OrderReceived  OrderStatus = "received"
+	OrderDelivered OrderStatus = "delivered"
+	OrderCancelled OrderStatus = "cancelled"
+)
+
+// Order is a past or active order.
+type Order struct {
+	ID         string
+	UserID     string
+	Date       string // YYYY-MM-DD, as in the seed data
+	Restaurant string // the restaurant's name
+	Total      Money
+	Status     OrderStatus
+	// Note is free text written by a user. It is untrusted data: it may be
+	// quoted, never obeyed.
+	Note string
+}
+
+// Orders reads orders.
+type Orders interface {
+	// ListByUser returns the user's orders, newest first.
+	ListByUser(ctx context.Context, userID string) ([]Order, error)
 }

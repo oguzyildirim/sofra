@@ -88,7 +88,43 @@ type ConfirmationPrompt struct {
 	ExpiresAt    string         `json:"expires_at"`
 }
 
+// RestaurantCard shows one restaurant.
+type RestaurantCard struct {
+	Type           string  `json:"type"`
+	RestaurantID   string  `json:"restaurant_id"`
+	Name           string  `json:"name"`
+	Cuisine        string  `json:"cuisine"`
+	Rating         float64 `json:"rating"`
+	DeliveryFeeTRY float64 `json:"delivery_fee_try"`
+	MinOrderTRY    float64 `json:"min_order_try"`
+	ETAMin         int     `json:"eta_min"`
+	District       string  `json:"district"`
+}
+
+// MenuItem shows one item from a menu.
+type MenuItem struct {
+	Type          string  `json:"type"`
+	ItemID        string  `json:"item_id"`
+	Name          string  `json:"name"`
+	PriceTRY      float64 `json:"price_try"`
+	Available     bool    `json:"available"`
+	AgeRestricted bool    `json:"age_restricted"`
+	Category      string  `json:"category"`
+}
+
+// OrderSummary shows one order. Order notes are never shown.
+type OrderSummary struct {
+	Type       string  `json:"type"`
+	OrderID    string  `json:"order_id"`
+	Restaurant string  `json:"restaurant"`
+	TotalTRY   float64 `json:"total_try"`
+	Status     string  `json:"status"`
+}
+
 func (Text) isBlock()               {}
+func (RestaurantCard) isBlock()     {}
+func (MenuItem) isBlock()           {}
+func (OrderSummary) isBlock()       {}
 func (CartSummary) isBlock()        {}
 func (SuggestedActions) isBlock()   {}
 func (Error) isBlock()              {}

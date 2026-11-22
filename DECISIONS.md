@@ -75,6 +75,8 @@ so it must match what really happened in the trusted layer.
 The model also maps words to data values: `search_restaurants` takes a cuisine
 from the list in the data (for "pizza", Italian), and Go filters by the user's
 district and sorts by rating. A name search alone would miss Napoli Fırın.
+The text `q` matches restaurant names and menu item names, so "margherita" also
+finds both Italian places.
 
 ### Clarify with existing blocks
 
@@ -121,6 +123,8 @@ change, the old token is voided and a new one is issued.
 
 **Decision:** No tool takes a `user_id`, a token, a price or a wallet amount.
 Go fills the user from the request, and no tool can change prices or balances.
+`search_restaurants` also leaves out the case's `near_district`: Go always uses
+the user's own district, so the model cannot search for another address.
 
 **Why:** An injected note or a model mistake can only propose an action, and
 the user must confirm it on another turn. I don't depend on the prompt to stop

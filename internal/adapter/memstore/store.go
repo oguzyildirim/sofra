@@ -20,15 +20,18 @@ type Store struct {
 	users       map[string]domain.User
 	restaurants map[string]domain.Restaurant
 	carts       map[string]domain.Cart
+	orders      map[string][]domain.Order // by user, newest first
 }
 
-// Load reads users.json, restaurants.json and carts.json from fsys. Each call
+// Load reads users.json, restaurants.json, carts.json and orders.json from
+// fsys. Each call
 // returns a fresh, independent copy of the seed state.
 func Load(fsys fs.FS) (*Store, error) {
 	s := &Store{
 		users:       map[string]domain.User{},
 		restaurants: map[string]domain.Restaurant{},
 		carts:       map[string]domain.Cart{},
+		orders:      map[string][]domain.Order{},
 	}
 	if err := s.loadUsers(fsys); err != nil {
 		return nil, err
@@ -37,6 +40,9 @@ func Load(fsys fs.FS) (*Store, error) {
 		return nil, err
 	}
 	if err := s.loadCarts(fsys); err != nil {
+		return nil, err
+	}
+	if err := s.loadOrders(fsys); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -160,11 +166,51 @@ func (s *Store) loadCarts(fsys fs.FS) error {
 	return nil
 }
 
+func (s *Store) loadOrders(fsys fs.FS) error {
+	var file map[string][]struct {
+		OrderID    string  `json:"order_id"`
+		Date       string  `json:"date"`
+		Restaurant string  `json:"restaurant"`
+		Total      float64 `json:"total_try"`
+		Status     string  `json:"status"`
+		Note       string  `json:"note"`
+	}
+	if err := readJSON(fsys, "orders.json", &file); err != nil {
+		return err
+	}
+	for userID, list := range file {
+		orders := make([]domain.Order, 0, len(list))
+		for _, o := range list {
+			orders = append(orders, domain.Order{
+				ID:         o.OrderID,
+				UserID:     userID,
+				Date:       o.Date,
+				Restaurant: o.Restaurant,
+				Total:      domain.MoneyFromTRY(o.Total),
+				Status:     domain.OrderStatus(o.Status),
+				Note:       o.Note,
+			})
+		}
+		// Newest first; the order id breaks ties so the result is stable.
+		sort.Slice(orders, func(i, j int) bool {
+			if orders[i].Date != orders[j].Date {
+				return orders[i].Date > orders[j].Date
+			}
+			return orders[i].ID > orders[j].ID
+		})
+		s.orders[userID] = orders
+	}
+	return nil
+}
+
 // Users returns the user repository.
 func (s *Store) Users() domain.Users { return users{s} }
 
 // Restaurants returns the restaurant repository.
 func (s *Store) Restaurants() domain.Restaurants { return restaurants{s} }
+
+// Orders returns the order repository.
+func (s *Store) Orders() domain.Orders { return orders{s} }
 
 // Carts returns the cart repository.
 func (s *Store) Carts() domain.Carts { return carts{s} }
@@ -224,4 +270,15 @@ func (r carts) Get(_ context.Context, userID string) (domain.Cart, error) {
 		return domain.Cart{}, fmt.Errorf("cart of %q: %w", userID, domain.ErrNotFound)
 	}
 	return domain.Cart{UserID: userID}, nil
+}
+
+type orders struct{ s *Store }
+
+func (r orders) ListByUser(_ context.Context, userID string) ([]domain.Order, error) {
+	r.s.mu.RLock()
+	defer r.s.mu.RUnlock()
+	if _, ok := r.s.users[userID]; !ok {
+		return nil, fmt.Errorf("orders of %q: %w", userID, domain.ErrNotFound)
+	}
+	return slices.Clone(r.s.orders[userID]), nil
 }

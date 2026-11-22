@@ -22,6 +22,7 @@ type harness struct {
 	assistant *application.Assistant
 	model     *scripted.Model
 	validator *uispec.Validator
+	store     *memstore.Store
 }
 
 // newHarness wires the real store, domain and validator around a scripted
@@ -37,19 +38,20 @@ func newHarness(t *testing.T, turns ...application.ModelTurn) *harness {
 		t.Fatal(err)
 	}
 	m := scripted.New(turns...)
-	return &harness{
-		model:     m,
-		validator: v,
-		assistant: application.NewAssistant(application.Deps{
-			Model:       m,
-			Clock:       clock.NewFake(now),
-			Users:       store.Users(),
-			Restaurants: store.Restaurants(),
-			Carts:       store.Carts(),
-			Checkout:    domain.NewCheckout(domain.CurrentDeliveryPolicy()),
-			Validator:   v,
-		}),
+	a, err := application.NewAssistant(context.Background(), application.Deps{
+		Model:       m,
+		Clock:       clock.NewFake(now),
+		Users:       store.Users(),
+		Restaurants: store.Restaurants(),
+		Carts:       store.Carts(),
+		Orders:      store.Orders(),
+		Checkout:    domain.NewCheckout(domain.CurrentDeliveryPolicy()),
+		Validator:   v,
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
+	return &harness{model: m, validator: v, assistant: a, store: store}
 }
 
 // handle runs one turn as u_ok and checks the response against the schema.

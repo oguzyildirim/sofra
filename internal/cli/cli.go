@@ -86,7 +86,7 @@ func Run(ctx context.Context, args []string, env Env) int {
 
 // newAssistant wires a fresh store and the assistant. This is the
 // composition root.
-func newAssistant(env Env) (*application.Assistant, error) {
+func newAssistant(ctx context.Context, env Env) (*application.Assistant, error) {
 	cfg, err := config.Load(env.Getenv)
 	if err != nil {
 		return nil, fmt.Errorf("load config: %w", err)
@@ -103,15 +103,20 @@ func newAssistant(env Env) (*application.Assistant, error) {
 	if err != nil {
 		return nil, fmt.Errorf("create validator: %w", err)
 	}
-	return application.NewAssistant(application.Deps{
+	a, err := application.NewAssistant(ctx, application.Deps{
 		Model:       model,
 		Clock:       clock.NewRunning(cfg.Now, time.Now),
 		Users:       store.Users(),
 		Restaurants: store.Restaurants(),
 		Carts:       store.Carts(),
+		Orders:      store.Orders(),
 		Checkout:    domain.NewCheckout(domain.CurrentDeliveryPolicy()),
 		Validator:   validator,
-	}), nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("create assistant: %w", err)
+	}
+	return a, nil
 }
 
 func runOnce(ctx context.Context, args []string, env Env) int {
@@ -127,7 +132,7 @@ func runOnce(ctx context.Context, args []string, env Env) int {
 		fmt.Fprintf(env.Stderr, "run needs a message\n\n%s", usage)
 		return exitUsage
 	}
-	a, err := newAssistant(env)
+	a, err := newAssistant(ctx, env)
 	if err != nil {
 		return fail(env.Stderr, err)
 	}
@@ -148,7 +153,7 @@ func chat(ctx context.Context, args []string, env Env) int {
 	if err := fs.Parse(args); err != nil {
 		return exitUsage
 	}
-	a, err := newAssistant(env)
+	a, err := newAssistant(ctx, env)
 	if err != nil {
 		return fail(env.Stderr, err)
 	}

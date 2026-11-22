@@ -36,6 +36,7 @@ type Deps struct {
 	Users         domain.Users
 	Restaurants   domain.Restaurants
 	Carts         domain.Carts
+	Orders        domain.Orders
 	Checkout      domain.Checkout
 	Validator     *uispec.Validator
 	MaxModelCalls int // 0 means DefaultMaxModelCalls
@@ -49,6 +50,7 @@ type Assistant struct {
 	users       domain.Users
 	restaurants domain.Restaurants
 	carts       domain.Carts
+	orders      domain.Orders
 	checkout    domain.Checkout
 	validator   *uispec.Validator
 	maxCalls    int
@@ -56,14 +58,20 @@ type Assistant struct {
 	specs       []ToolSpec
 }
 
-// NewAssistant wires an Assistant.
-func NewAssistant(d Deps) *Assistant {
+// NewAssistant wires an Assistant. It reads the restaurants once to offer
+// the model the cuisines that exist in the data.
+func NewAssistant(ctx context.Context, d Deps) (*Assistant, error) {
+	restaurants, err := d.Restaurants.All(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list restaurants: %w", err)
+	}
 	a := &Assistant{
 		model:       d.Model,
 		clock:       d.Clock,
 		users:       d.Users,
 		restaurants: d.Restaurants,
 		carts:       d.Carts,
+		orders:      d.Orders,
 		checkout:    d.Checkout,
 		validator:   d.Validator,
 		maxCalls:    d.MaxModelCalls,
@@ -72,12 +80,16 @@ func NewAssistant(d Deps) *Assistant {
 	if a.maxCalls <= 0 {
 		a.maxCalls = DefaultMaxModelCalls
 	}
-	for _, t := range a.queryTools() {
+	tools, err := a.queryTools(domain.Cuisines(restaurants))
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range tools {
 		a.tools[t.spec.Name] = t
 		a.specs = append(a.specs, t.spec)
 	}
 	a.specs = append(a.specs, respondSpec)
-	return a
+	return a, nil
 }
 
 // ToolSpecs returns the tools offered to the model.

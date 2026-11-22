@@ -49,8 +49,12 @@ func decodeInput(input json.RawMessage, v any) error {
 	return nil
 }
 
-func (a *Assistant) queryTools() []tool {
-	return []tool{
+func (a *Assistant) queryTools(cuisines []string) ([]tool, error) {
+	discovery, err := a.discoveryTools(cuisines)
+	if err != nil {
+		return nil, err
+	}
+	return append([]tool{
 		{
 			spec: ToolSpec{
 				Name:        "get_user",
@@ -78,7 +82,7 @@ func (a *Assistant) queryTools() []tool {
 			},
 			run: a.quoteCheckout,
 		},
-	}
+	}, discovery...), nil
 }
 
 func (a *Assistant) getUser(ctx context.Context, t *turn, input json.RawMessage) (envelope, error) {
