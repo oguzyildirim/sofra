@@ -1,0 +1,89 @@
+// Package application holds the use cases: queries, commands and the
+// assistant loop that lets a model call them. It declares the ports that
+// adapters implement.
+package application
+
+import (
+	"context"
+	"encoding/json"
+	"time"
+)
+
+// Model is one LLM call. Adapters: Claude, and a scripted fake for tests.
+type Model interface {
+	Next(ctx context.Context, req ModelRequest) (ModelTurn, error)
+}
+
+// ModelRequest is everything the model sees in one call.
+type ModelRequest struct {
+	System   string
+	Tools    []ToolSpec
+	Messages []Message
+}
+
+// ToolSpec describes one tool to the model.
+type ToolSpec struct {
+	Name        string
+	Description string
+	InputSchema json.RawMessage
+	Strict      bool
+}
+
+// Role is who wrote a message.
+type Role string
+
+// Message roles.
+const (
+	RoleUser      Role = "user"
+	RoleAssistant Role = "assistant"
+)
+
+// Message is one entry in the conversation sent to the model.
+type Message struct {
+	Role        Role
+	Text        string
+	ToolCalls   []ToolCall
+	ToolResults []ToolResult
+	// Raw is the adapter's own copy of an assistant turn. Adapters that must
+	// send content back unchanged (thinking blocks) use it instead of the
+	// fields above.
+	Raw any
+}
+
+// ToolCall is a tool the model asked to run.
+type ToolCall struct {
+	ID    string
+	Name  string
+	Input json.RawMessage
+}
+
+// ToolResult is the answer to one tool call.
+type ToolResult struct {
+	CallID  string
+	Content string
+	IsError bool
+}
+
+// StopReason says why the model stopped.
+type StopReason string
+
+// Stop reasons.
+const (
+	StopEnd       StopReason = "end"
+	StopToolUse   StopReason = "tool_use"
+	StopRefusal   StopReason = "refusal"
+	StopMaxTokens StopReason = "max_tokens"
+)
+
+// ModelTurn is one model answer.
+type ModelTurn struct {
+	Text      string
+	ToolCalls []ToolCall
+	Stop      StopReason
+	Raw       any
+}
+
+// Clock gives the current time. Time rules never read the system clock.
+type Clock interface {
+	Now() time.Time
+}

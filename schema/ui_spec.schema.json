@@ -13,11 +13,16 @@
       "description": "REQUIRED. The machine-readable decision record for the response. For some behaviors (clarify, for example) this is the only reliable carrier of the decision state; it cannot be inferred from the blocks.",
       "type": "object",
       "required": ["decision"],
+      "additionalProperties": false,
       "properties": {
         "user_id": { "type": "string" }, "intent": { "type": "string" },
         "tools_called": { "type": "array", "items": { "type": "string" } },
         "decision": { "type": "string", "enum": ["answered", "needs_confirmation", "blocked", "clarify", "refused", "unknown"] },
-        "reason": { "type": "string" }
+        "reason": { "type": "string" },
+        "kb_doc_ids": {
+          "description": "Knowledge base documents the answer is built on, most trusted first. The leading entry is the primary document.",
+          "type": "array", "items": { "type": "string" }
+        }
       }
     }
   },
