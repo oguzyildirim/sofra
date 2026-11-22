@@ -120,8 +120,8 @@ A token is 128 random bits; it is valid only if its record exists, is
 `pending`, has not expired, and its canonical parameters match. I don't sign
 tokens, because the record already gives every guarantee. A user has at most
 one pending token per action: issuing a new confirmation voids the older ones.
-A token that comes with a request but does not run its action (changed params,
-or a gate now closed) is voided too.
+A token is good for one confirm turn: if its action does not run in that turn,
+it is voided.
 
 ### Safety by missing tools
 

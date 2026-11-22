@@ -39,7 +39,12 @@ type state struct {
 func (s *Store) copyState() state {
 	orders := make(map[string][]domain.Order, len(s.orders))
 	for k, v := range s.orders {
-		orders[k] = slices.Clone(v)
+		list := slices.Clone(v)
+		for i := range list {
+			list[i].Items = slices.Clone(list[i].Items)
+			list[i].Tips = slices.Clone(list[i].Tips)
+		}
+		orders[k] = list
 	}
 	carts := make(map[string]domain.Cart, len(s.carts))
 	for k, c := range s.carts {
@@ -150,6 +155,28 @@ func (t tx) OrderByKey(key string) (domain.Order, bool) {
 		}
 	}
 	return domain.Order{}, false
+}
+
+func (t tx) OrderOf(userID, orderID string) (domain.Order, error) {
+	for _, o := range t.s.orders[userID] {
+		if o.ID == orderID {
+			return o, nil
+		}
+	}
+	return domain.Order{}, fmt.Errorf("order %q of %q: %w", orderID, userID, domain.ErrNotFound)
+}
+
+func (t tx) SaveOrder(o domain.Order) error {
+	list := t.s.orders[o.UserID]
+	for i := range list {
+		if list[i].ID == o.ID {
+			o.Items = slices.Clone(o.Items)
+			o.Tips = slices.Clone(o.Tips)
+			list[i] = o
+			return nil
+		}
+	}
+	return fmt.Errorf("order %q of %q: %w", o.ID, o.UserID, domain.ErrNotFound)
 }
 
 // AddOrder puts the new order first, as the newest.

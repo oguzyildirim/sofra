@@ -124,6 +124,30 @@ func (c *Confirmation) Void() {
 	}
 }
 
+// CanonicalCancelParams is the bound form of a cancel_order.
+func CanonicalCancelParams(orderID string) string {
+	return mustJSON(struct {
+		OrderID string `json:"order_id"`
+	}{orderID})
+}
+
+// CanonicalTipParams is the bound form of an add_tip, the amount in kuruş.
+func CanonicalTipParams(orderID string, amount Money) string {
+	return mustJSON(struct {
+		OrderID     string `json:"order_id"`
+		AmountKurus int64  `json:"amount_kurus"`
+	}{orderID, int64(amount)})
+}
+
+// mustJSON encodes plain structs of strings and integers, which cannot fail.
+func mustJSON(v any) string {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	return string(b)
+}
+
 // CanonicalOrderParams is the bound form of a place_order: repeated items
 // merged, sorted by item id, amounts in kuruş. Two requests for the same
 // order give the same string.
@@ -141,14 +165,9 @@ func CanonicalOrderParams(restaurantID string, lines []Line, total Money) string
 		items = append(items, item{ItemID: id, Qty: qty})
 	}
 	slices.SortFunc(items, func(a, b item) int { return cmp.Compare(a.ItemID, b.ItemID) })
-	b, err := json.Marshal(struct {
+	return mustJSON(struct {
 		RestaurantID string `json:"restaurant_id"`
 		Items        []item `json:"items"`
 		TotalKurus   int64  `json:"total_kurus"`
 	}{restaurantID, items, int64(total)})
-	if err != nil {
-		// Marshal of plain strings and ints cannot fail.
-		panic(err)
-	}
-	return string(b)
 }

@@ -77,6 +77,29 @@ func (a *Assistant) commandTools() []tool {
 			run:     a.placeOrder,
 			command: true,
 		},
+		{
+			spec: ToolSpec{
+				Name: "cancel_order",
+				Description: "Cancel one of the current user's orders. Only an order in status received (not yet being prepared) " +
+					"can be cancelled. Like place_order, it asks the user to confirm on a separate turn; call it again after the " +
+					"user pressed confirm.",
+				InputSchema: json.RawMessage(`{"type":"object","properties":{"order_id":{"type":"string"}},"required":["order_id"],"additionalProperties":false}`),
+			},
+			run:     a.cancelOrder,
+			command: true,
+		},
+		{
+			spec: ToolSpec{
+				Name: "add_tip",
+				Description: fmt.Sprintf("Leave a tip for the courier of one of the current user's orders: on a received order, or within %d days "+
+					"after delivery. All tips on one order together are at most the order total and at most %s, paid from the wallet first, "+
+					"then the card. A second tip is added to the first. Like place_order, it asks the user to confirm on a separate turn.",
+					domain.TipWindowDays, domain.TipMax),
+				InputSchema: json.RawMessage(`{"type":"object","properties":{"order_id":{"type":"string"},"amount_try":{"type":"number"}},"required":["order_id","amount_try"],"additionalProperties":false}`),
+			},
+			run:     a.addTip,
+			command: true,
+		},
 	}
 }
 
@@ -153,10 +176,11 @@ func (a *Assistant) issue(ctx context.Context, c domain.Confirmation) error {
 	return nil
 }
 
-// voidSentToken voids the token that came with the request when its action
-// did not run (a gate is closed now). Another user's token is left alone.
-func (a *Assistant) voidSentToken(ctx context.Context, t *turn, action domain.Action) error {
-	if t.confirmToken == "" {
+// retireSentToken enforces "a token is good for one confirm turn": when the
+// request carried the user's own token and its action did not run in this
+// turn, the token is voided. Another user's token is left alone.
+func (a *Assistant) retireSentToken(ctx context.Context, t *turn) error {
+	if t.confirmToken == "" || t.tokenSpent {
 		return nil
 	}
 	err := a.uow.Do(ctx, func(tx domain.Tx) error {
@@ -167,7 +191,7 @@ func (a *Assistant) voidSentToken(ctx context.Context, t *turn, action domain.Ac
 		if err != nil {
 			return fmt.Errorf("read confirmation: %w", err)
 		}
-		if c.UserID == t.userID && c.Action == action {
+		if c.UserID == t.userID {
 			c.Void()
 			tx.SaveConfirmation(c)
 		}

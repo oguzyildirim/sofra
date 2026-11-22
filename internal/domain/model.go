@@ -129,6 +129,7 @@ type Order struct {
 	Items          []Line
 	Payment        PaymentPlan
 	IdempotencyKey string
+	Tips           []Tip
 }
 
 // Orders reads orders.
@@ -157,6 +158,10 @@ type Tx interface {
 	ConfirmationsOf(userID string) []Confirmation
 	SaveConfirmation(c Confirmation)
 	OrderByKey(idempotencyKey string) (Order, bool)
+	// OrderOf returns the user's order; another user's order is not found.
+	OrderOf(userID, orderID string) (Order, error)
+	// SaveOrder replaces an existing order.
+	SaveOrder(o Order) error
 	// AddOrder stores a new order; it fails with ErrDuplicateKey when the
 	// key is already used.
 	AddOrder(o Order) error

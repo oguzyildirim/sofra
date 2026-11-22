@@ -88,6 +88,14 @@ card part. If the order contains the whole cart, the cart is emptied. A cancel
 only changes the status to `cancelled`. The refund is explained from
 `pol_refund`, because the seed orders do not say how they were paid.
 
+### Tip cap counts all tips
+
+**Problem:** The case caps a tip at `min(order total, 500 TL)` and says a
+second tip is added, but not whether the cap counts earlier tips.
+
+**Decision:** The cap counts all tips on the order together. Otherwise two
+tips could pay twice the order total, which the cap exists to prevent.
+
 ### How the eval rows run
 
 **Problem:** Rows like ev_17 start with "(after the confirmation in test prompt

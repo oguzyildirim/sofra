@@ -125,6 +125,8 @@ type turn struct {
 	// commandErr is the last error a command returned to the model, when no
 	// command produced an outcome.
 	commandErr string
+	// tokenSpent is true when the request's token ran its action.
+	tokenSpent bool
 }
 
 func newTurn(userID string) *turn {
@@ -177,17 +179,28 @@ func (t *turn) intent() string {
 }
 
 // Handle runs one turn. The response is always valid against the schema. An
-// error is returned only when the context is cancelled or the user check
-// fails for a reason other than "not found".
+// error is returned only when the context is cancelled or the store fails.
+// A confirm token that came with the request is good for this turn only.
 func (a *Assistant) Handle(ctx context.Context, req Request) (uispec.Response, error) {
+	t := newTurn(req.UserID)
+	t.confirmToken = req.ConfirmToken
+	r, err := a.handle(ctx, req, t)
+	if err != nil {
+		return uispec.Response{}, err
+	}
+	if err := a.retireSentToken(ctx, t); err != nil {
+		return uispec.Response{}, err
+	}
+	return r, nil
+}
+
+func (a *Assistant) handle(ctx context.Context, req Request, t *turn) (uispec.Response, error) {
 	if _, err := a.users.Get(ctx, req.UserID); err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return uispec.Fallback(req.UserID, "unknown_user", "This user does not exist.", nil), nil
 		}
 		return uispec.Response{}, fmt.Errorf("check user: %w", err)
 	}
-	t := newTurn(req.UserID)
-	t.confirmToken = req.ConfirmToken
 	msgs := make([]Message, 0, len(req.History)+1)
 	for _, h := range req.History {
 		msgs = append(msgs, Message{Role: h.Role, Text: h.Text})

@@ -55,7 +55,7 @@ func (a *Assistant) placeOrder(ctx context.Context, t *turn, input json.RawMessa
 		return envelope{}, toolErrorf("invalid order: %v", err)
 	}
 	if !check.Open() {
-		return a.orderBlocked(ctx, t, user, rest, lines, check)
+		return a.orderBlocked(t, user, rest, lines, check), nil
 	}
 	params := domain.CanonicalOrderParams(rest.ID, lines, check.Quote.Total)
 
@@ -65,6 +65,7 @@ func (a *Assistant) placeOrder(ctx context.Context, t *turn, input json.RawMessa
 		var closed gateClosedError
 		switch {
 		case err == nil:
+			t.tokenSpent = true
 			t.outcome = doneOutcome(order, fmt.Sprintf("Your order from %s is placed: %s.", rest.Name, order.Total))
 			return commandEnvelope("place_order", map[string]any{
 				"status":     "done",
@@ -74,7 +75,7 @@ func (a *Assistant) placeOrder(ctx context.Context, t *turn, input json.RawMessa
 				"card_try":   order.Payment.Card.TRY(),
 			}), nil
 		case errors.As(err, &closed):
-			return a.orderBlocked(ctx, t, user, rest, lines, closed.check)
+			return a.orderBlocked(t, user, rest, lines, closed.check), nil
 		case errors.Is(err, domain.ErrTokenInvalid):
 			tokenErr = err
 		default:
@@ -188,12 +189,8 @@ func orderSummaryText(rest domain.Restaurant, check domain.GateCheck) string {
 	for _, l := range check.Quote.Lines {
 		parts = append(parts, fmt.Sprintf("%d × %s", l.Qty, l.Item.Name))
 	}
-	pay := fmt.Sprintf("wallet %s", check.Plan.Wallet)
-	if check.Plan.Card > 0 {
-		pay += fmt.Sprintf(" + card %s", check.Plan.Card)
-	}
 	return fmt.Sprintf("%s from %s. Subtotal %s, delivery %s, total %s (%s).",
-		strings.Join(parts, ", "), rest.Name, check.Quote.Subtotal, check.Quote.DeliveryFee, check.Quote.Total, pay)
+		strings.Join(parts, ", "), rest.Name, check.Quote.Subtotal, check.Quote.DeliveryFee, check.Quote.Total, paymentText(check.Plan))
 }
 
 // orderPromptParams are the bound params as the confirmation_prompt shows
@@ -214,19 +211,15 @@ func orderPromptParams(rest domain.Restaurant, check domain.GateCheck) map[strin
 	}
 }
 
-// orderBlocked records a closed gate, voids the token that came with the
-// request (it cannot run this order), and tells the model which gate.
-func (a *Assistant) orderBlocked(ctx context.Context, t *turn, user domain.User, rest domain.Restaurant, lines []domain.Line, check domain.GateCheck) (envelope, error) {
-	if err := a.voidSentToken(ctx, t, domain.ActionPlaceOrder); err != nil {
-		return envelope{}, err
-	}
+// orderBlocked records a closed gate and tells the model which gate.
+func (a *Assistant) orderBlocked(t *turn, user domain.User, rest domain.Restaurant, lines []domain.Line, check domain.GateCheck) envelope {
 	reason, cta := gateText(user, rest, lines, check)
 	t.outcome = blockedOutcome(check.Gate, reason, cta)
 	return commandEnvelope("place_order", map[string]any{
 		"status": "blocked",
 		"gate":   string(check.Gate),
 		"reason": reason,
-	}), nil
+	})
 }
 
 // gateText explains a closed gate with numbers from the data and the quote.
@@ -243,8 +236,7 @@ func gateText(user domain.User, rest domain.Restaurant, lines []domain.Line, che
 	case domain.GateMinOrder:
 		return fmt.Sprintf("The subtotal is %s; %s's minimum order is %s.", check.Quote.Subtotal, rest.Name, rest.MinOrder), "Add more items"
 	case domain.GateSufficientFunds:
-		return fmt.Sprintf("The total is %s; your wallet has %s and there is no saved card.", check.Quote.Total, user.WalletBalance),
-			"Top up your wallet or add a card"
+		return fundsText("total", check.Quote.Total, user), fundsCTA
 	default:
 		return "This action cannot run.", "Try something else"
 	}
@@ -264,4 +256,20 @@ func itemNames(rest domain.Restaurant, lines []domain.Line, match func(domain.Me
 		}
 	}
 	return strings.Join(names, ", ")
+}
+
+// paymentText says how an amount is paid: "wallet 30 TL + card 290 TL".
+func paymentText(plan domain.PaymentPlan) string {
+	pay := fmt.Sprintf("wallet %s", plan.Wallet)
+	if plan.Card > 0 {
+		pay += fmt.Sprintf(" + card %s", plan.Card)
+	}
+	return pay
+}
+
+const fundsCTA = "Top up your wallet or add a card"
+
+// fundsText explains the sufficient_funds gate for an amount.
+func fundsText(what string, amount domain.Money, user domain.User) string {
+	return fmt.Sprintf("The %s is %s; your wallet has %s and there is no saved card.", what, amount, user.WalletBalance)
 }
