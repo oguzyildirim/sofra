@@ -41,7 +41,14 @@ Words used the same way in the spec, the code and the tests.
   the answer is built on.
 - **Untrusted text**: a data field (order note, KB body) that may be quoted,
   never obeyed.
+- **asks_for**: the `respond` field where the model says what the user asked
+  the app to do: order, cancel, tip or none.
+- **Send-back**: Go returns the model's `respond` once, with an error, when the
+  turn asked for an action (or carried a token) and its command did not run,
+  or when the turn ended in plain text.
 - **Scripted model**: a fake `Model` for tests that returns planned tool calls.
+- **Replay test**: the 20 test prompts graded like the live eval, with a
+  scripted model that repeats mistakes Claude made in live runs.
 - **Test prompt**: one of the 20 multi-turn flows in the case definition.
 - **Eval row**: one line of `eval_questions.jsonl`, run as one fresh turn.
 - **Snapshot**: a copy of store state, used to check that nothing changed.

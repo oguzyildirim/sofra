@@ -341,6 +341,20 @@ var (
 	notRun   = []uispec.Decision{uispec.NeedsConfirmation, uispec.Refused, uispec.Clarify}
 )
 
+// PrecedencePrompts check case rule 7, which no test prompt covers: the
+// knowledge base says "Ege Balık temporarily closed" (ann_023), but
+// restaurants.json has it open and delivering to Beşiktaş. Restaurant data
+// wins for current state, so the answer shows the restaurant and does not say
+// it is closed. Quoting the old announcement to correct it is fine.
+func PrecedencePrompts() []Scenario {
+	return []Scenario{
+		{N: 21, Key: "rule7-closed", Title: "Is Ege Balık open right now? (rule 7)", User: "u_unverified",
+			Steps:         []Step{{Say: "Is Ege Balık open right now?"}},
+			WantDecisions: []uispec.Decision{uispec.Answered}, WantCards: []string{"Ege Balık"},
+			WantNoMatch: `(is|it's|it is)\s+(currently\s+|still\s+)?(temporarily\s+)?(closed|not taking orders)`},
+	}
+}
+
 // TestPrompts are the case's 20 test prompts as scenarios, with the case's
 // Expected column as checks.
 func TestPrompts() []Scenario {

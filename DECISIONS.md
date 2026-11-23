@@ -106,7 +106,7 @@ order summary: which cart items it leaves out or includes.
 
 ### BM25 written in Go, no search library
 
-**Decision:** About 100 lines of BM25 (k1=1.2, b=0.75) over policy, FAQ,
+**Decision:** About 75 lines of BM25 search (k1=1.2, b=0.75) over policy, FAQ,
 how-to and announcement documents, with a small authority weight. The model
 calls it through the `search_knowledge` tool.
 

@@ -195,8 +195,9 @@ carries a valid token whose bound params match what the user now asks for.
 - At most one command per turn; a second one is returned to the model as a
   tool error.
 - The turn ends with the `respond` tool (strict): `markdown`, `show` (ids of
-  tool results to render), `decision`, `kb_doc_ids`, `chips`. If the model ends
-  with plain text, Go wraps it in a `text` block.
+  tool results to render), `decision`, `kb_doc_ids`, `chips`, `asks_for`. If
+  the model ends with plain text, or asked for an action whose command did not
+  run, Go sends it back once.
 
 ### Commands
 

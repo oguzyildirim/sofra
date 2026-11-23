@@ -140,3 +140,39 @@ func TestReplayLiveBehaviourOnTheTestPrompts(t *testing.T) {
 		t.Errorf("%d/%d test prompts passed", passed, total)
 	}
 }
+
+// Case rule 7 with a model that trusts restaurant data, and one that repeats
+// the stale "temporarily closed" announcement. The grader must tell them
+// apart.
+func TestPrecedenceAnnouncementVersusRestaurantData(t *testing.T) {
+	t.Parallel()
+	search := call("search_restaurants", map[string]any{"q": "Ege Balık"})
+	kb := call("search_knowledge", map[string]any{"query": "Ege Balık closed"})
+	tests := []struct {
+		name  string
+		turns []application.ModelTurn
+		pass  bool
+	}{
+		// A data answer needs no knowledge search: a turn that searched and
+		// cited nothing becomes unknown (the guard for ev_12).
+		{"trusts the data and corrects the announcement", []application.ModelTurn{search,
+			ask("none", "answered", "Yes. An old announcement said it was temporarily closed, but Ege Balık is taking orders and delivers to you.", "restaurant:rst_07")}, true},
+		{"repeats the announcement", []application.ModelTurn{kb,
+			ask("none", "answered", "Ege Balık is temporarily closed for maintenance.")}, false},
+		{"repeats it and still shows the card", []application.ModelTurn{search, kb,
+			ask("none", "answered", "Ege Balık is temporarily closed right now.", "restaurant:rst_07")}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			p := eval.PrecedencePrompts()
+			report, err := runner(t, scripts{p[0].Key + "#1": tt.turns}).Scenarios(context.Background(), p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res := report.Results[0]; res.Pass != tt.pass {
+				t.Errorf("pass = %v, want %v; failures %v", res.Pass, tt.pass, res.Failures)
+			}
+		})
+	}
+}

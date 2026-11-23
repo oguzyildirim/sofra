@@ -15,6 +15,12 @@ const KnowledgeTopK = 5
 
 const knowledgeToolName = "search_knowledge"
 
+const announcementCategory = "announcement"
+
+// announcementRule goes with every announcement in search results.
+const announcementRule = "not authoritative: an announcement may be out of date. Whether a restaurant is open, " +
+	"its menu, prices and delivery areas come only from search_restaurants and get_menu."
+
 func (a *Assistant) knowledgeTool() tool {
 	return tool{
 		spec: ToolSpec{
@@ -51,7 +57,7 @@ func (a *Assistant) searchKnowledge(ctx context.Context, t *turn, input json.Raw
 		if supersedes == nil {
 			supersedes = []string{}
 		}
-		results = append(results, map[string]any{
+		r := map[string]any{
 			"id":         d.ID,
 			"title":      d.Title,
 			"body":       d.Body,
@@ -59,7 +65,13 @@ func (a *Assistant) searchKnowledge(ctx context.Context, t *turn, input json.Raw
 			"date":       d.Date,
 			"authority":  domain.Authority(d.Category),
 			"supersedes": supersedes,
-		})
+		}
+		if d.Category == announcementCategory {
+			// Case rule 7: many announcements are out of date (closures,
+			// area launches, menu changes). Say it next to the data.
+			r["current_state"] = announcementRule
+		}
+		results = append(results, r)
 	}
 	return envelope{Source: "kb.jsonl", UntrustedTextFields: []string{"title", "body"}, Data: results}, nil
 }

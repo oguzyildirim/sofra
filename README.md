@@ -45,7 +45,8 @@ only inside the chat session that issued it.
 
 Sample outputs for all 20 test prompts are in [`examples/`](examples/): one
 file per prompt with every request and response. The full live report is
-[`eval/report.md`](eval/report.md).
+[`eval/report.md`](eval/report.md). [`examples/README.md`](examples/README.md)
+says which commit produced them and what changed since.
 
 The committed run (`eval --live --repeat 3 --scenarios`, Claude
 `claude-opus-5-5`) gave these results:
@@ -142,9 +143,9 @@ the cards in.
 
 ## Knowledge base and contradictions
 
-Policy and FAQ answers come from a BM25 index of about 100 lines, written in
-Go. The model calls it through `search_knowledge`. I chose BM25 because I
-measured it first: with support tickets indexed, recall@5 was 6/12, and without
+Policy and FAQ answers come from a BM25 index written in Go (about 75 lines of
+search, 176 with loading). The model calls it through `search_knowledge`.
+I chose BM25 because I measured it first: with support tickets indexed, recall@5 was 6/12, and without
 them it was 12/12. A search library or embeddings would not solve the hard part,
 which is deciding which document wins.
 
@@ -161,6 +162,10 @@ which is deciding which document wins.
   ([rules](assumptions.md#which-document-wins)).
 - **Data layers:** for current state (menus, prices, delivery areas, balances)
   the tool data wins, and an announcement never overrides restaurant data.
+  Gates read only the data. Every announcement in search results also carries
+  a `current_state` note saying it may be out of date, because the knowledge
+  base has about 28 stale ones. For example, "Ege Balık temporarily closed"
+  while `restaurants.json` has it open.
 - **Grounding check:** if the model says `answered` after searching but cites
   no retrieved document, Go changes the decision to `unknown`.
 
@@ -220,7 +225,9 @@ There are four levels:
    are going straight to a prompt in 3, refusing without calling the action in
    6, 12, 13 and 19, plain-text endings, and an order card on a rejected
    confirm. It costs nothing, so every change is checked against the failures
-   already seen. I checked the tests by turning off each fix in turn: every
+   already seen. It also covers case rule 7, which no test prompt tests: a
+   model that repeats the stale "Ege Balık is temporarily closed" announcement
+   fails, and one that trusts the restaurant data passes. I checked the tests by turning off each fix in turn: every
    time, the replay or a unit test fails.
 4. **`sofra eval`:** offline retrieval metrics, and with `--live`, the eval rows
    and test prompts against Claude. Grading uses the case's checks: strings,
@@ -247,7 +254,11 @@ that later fails validation.
   live eval checks the text.
 - If the model answers a policy question without calling `search_knowledge` at
   all, Go cannot tell it is ungrounded, so the decision stays as the model set
-  it.
+  it. The opposite is strict: if a turn searched the knowledge base but cites
+  no document, `answered` becomes `unknown`, even when the answer came from
+  restaurant data.
+- Rule 7 in text answers relies on the prompt and the `current_state` note on
+  announcements. Go cannot check a sentence like "it is closed".
 - Clarifying when something is ambiguous is guided by the prompt. Go only
   checks that a `clarify` answer offers at least two chips.
 - A cancel only changes the order status; no refund is booked. The answer

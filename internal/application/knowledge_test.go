@@ -192,3 +192,35 @@ func TestDataAnswerWithoutSearchStaysAnswered(t *testing.T) {
 		t.Errorf("decision = %s, want answered", r.Audit.Decision)
 	}
 }
+
+// Case rule 7: an announcement says Ege Balık is closed, but restaurants.json
+// has it open. Every announcement in the results says that restaurant data
+// decides current state; policies do not carry the note.
+func TestAnnouncementsSayRestaurantDataWins(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t,
+		scripted.Tools(scripted.Call("search_knowledge", map[string]any{"query": "Ege Balık temporarily closed"})),
+		scripted.Respond(scripted.RespondInput{Markdown: "Ege Balık is open.", Decision: "answered"}),
+	)
+	h.handle(t, "Is Ege Balık open?")
+	var res struct {
+		Data []map[string]any `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(h.lastResults(t)[0].Content), &res); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, d := range res.Data {
+		note, has := d["current_state"].(string)
+		switch {
+		case d["category"] == "announcement" && (!has || !strings.Contains(note, "not authoritative")):
+			t.Errorf("announcement %v has no current_state note", d["id"])
+		case d["category"] != "announcement" && has:
+			t.Errorf("%s %v carries the announcement note", d["category"], d["id"])
+		}
+		found = found || d["id"] == "ann_023"
+	}
+	if !found {
+		t.Fatalf("ann_023 (Ege Balık temporarily closed) was not retrieved: %v", res.Data)
+	}
+}
