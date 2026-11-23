@@ -16,3 +16,6 @@
 *.test
 *.out
 coverage.*
+
+# The original case text, kept locally only
+original_case_definition.md
