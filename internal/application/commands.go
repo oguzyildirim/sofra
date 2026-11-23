@@ -124,6 +124,7 @@ func (a *Assistant) confirmNote(ctx context.Context, t *turn) string {
 	case c.UserID != t.userID:
 		return fmt.Sprintf(invalid, "it belongs to another account")
 	}
+	t.tokenAction = string(c.Action)
 	if err := c.StateError(a.clock.Now()); err != nil {
 		return fmt.Sprintf(invalid, strings.TrimPrefix(err.Error(), domain.ErrTokenInvalid.Error()+": ")) +
 			fmt.Sprintf(" It was for: %s (%s).", c.Action, c.Summary)

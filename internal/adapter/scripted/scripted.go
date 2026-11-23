@@ -91,6 +91,7 @@ type RespondInput struct {
 	KBDocIDs []string `json:"kb_doc_ids"`
 	Chips    []string `json:"chips"`
 	Reason   string   `json:"reason"`
+	AsksFor  string   `json:"asks_for,omitempty"`
 }
 
 // Text is a model turn that ends with plain text.

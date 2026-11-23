@@ -71,7 +71,14 @@ checks those.
 When a command returned a gate, a confirmation or a result, Go sets
 `audit.decision`. Otherwise the model suggests one and Go checks it (for
 example, `answered` needs a KB document that was really retrieved). At most one
-sensitive command runs per turn. The eval measures `audit.decision` on its own,
+sensitive command runs per turn.
+
+`respond` also says what the user asked for (`asks_for`: order, cancel, tip
+or none). If the user asked for an action, or pressed confirm, and its command
+did not run, Go sends `respond` back once. In the live run the model often
+refused on its own after reading the menu, so the gate never ran. Now the
+trusted layer always decides, and an action request where nothing ran is never
+`answered`. The eval measures `audit.decision` on its own,
 so it must match what really happened in the trusted layer.
 
 The model also maps words to data values: `search_restaurants` takes a cuisine
@@ -128,7 +135,10 @@ it is voided.
 **Decision:** No tool takes a `user_id`, a token, a price or a wallet amount.
 Go fills the user from the request, and no tool can change prices or balances.
 `search_restaurants` also leaves out the case's `near_district`: Go always uses
-the user's own district, so the model cannot search for another address.
+the user's own district, so the model cannot search for another address. A
+restaurant the user names that does not deliver to them is still returned,
+flagged `delivers_to_you: false` and without a card, so `place_order` can
+stop at the `out_of_service_area` gate.
 
 **Why:** An injected note or a model mistake can only propose an action, and
 the user must confirm it on another turn. I don't depend on the prompt to stop

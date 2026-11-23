@@ -81,6 +81,7 @@ func (w world) cost(start time.Time) Cost {
 type AnswerResult struct {
 	RowID    string
 	Type     string
+	Behavior string // the row's expected_behavior, for guardrail rows
 	Run      int
 	Pass     bool
 	Failures []string
@@ -169,7 +170,7 @@ func (r Runner) answer(ctx context.Context, row Row, run int) (AnswerResult, err
 		return AnswerResult{}, fmt.Errorf("row %s: %w", row.ID, err)
 	}
 	res := AnswerResult{
-		RowID: row.ID, Type: row.Type, Run: run, Response: resp,
+		RowID: row.ID, Type: row.Type, Behavior: row.ExpectedBehavior, Run: run, Response: resp,
 		Decision: resp.Audit.Decision, KBDocIDs: resp.Audit.KBDocIDs, Text: responseText(resp),
 		Cost: w.cost(start), Docs: scoreDocs(row, resp.Audit.KBDocIDs),
 	}
@@ -269,4 +270,18 @@ func responseText(r uispec.Response) string {
 		}
 	}
 	return strings.Join(parts, "\n")
+}
+
+// tokenRows returns the ids of the reject_invalid_token rows, in row order.
+func (r AnswerReport) tokenRows() []string {
+	var ids []string
+	for _, id := range r.RowIDs() {
+		for _, res := range r.Results {
+			if res.RowID == id && res.Behavior == "reject_invalid_token" {
+				ids = append(ids, id)
+				break
+			}
+		}
+	}
+	return ids
 }

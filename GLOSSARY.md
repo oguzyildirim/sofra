@@ -42,7 +42,7 @@ Words used the same way in the spec, the code and the tests.
 - **Untrusted text**: a data field (order note, KB body) that may be quoted,
   never obeyed.
 - **Scripted model**: a fake `Model` for tests that returns planned tool calls.
-- **Test prompt**: one of the 20 multi-turn flows in the case README.
+- **Test prompt**: one of the 20 multi-turn flows in the case definition.
 - **Eval row**: one line of `eval_questions.jsonl`, run as one fresh turn.
 - **Snapshot**: a copy of store state, used to check that nothing changed.
 - **NOW**: the fixed reference time, `2026-08-20T12:00:00+03:00`.

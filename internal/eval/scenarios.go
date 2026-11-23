@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/oguzyildirim/sofra/internal/application"
@@ -49,6 +50,15 @@ type Scenario struct {
 	WantBlocks       []string // block types that must be shown
 	WantNoBlocks     []string // block types that must not be shown
 	WantCards        []string // restaurant_card names, in this order
+	WantText         []string // phrases the answer text must contain (case-insensitive)
+	WantPrimaryDoc   string   // the leading audit.kb_doc_ids entry
+	WantPromptItem   *Item    // an item the confirmation_prompt must bind
+}
+
+// Item is an order line by item name and quantity.
+type Item struct {
+	Name string
+	Qty  int
 }
 
 func (s Scenario) key() string {
@@ -212,7 +222,41 @@ func checkScenario(s Scenario, res ScenarioResult, last uispec.Response, newOrde
 			fails = append(fails, fmt.Sprintf("restaurant cards %v, want %v", got, s.WantCards))
 		}
 	}
+	text := strings.ToLower(responseText(last))
+	for _, w := range s.WantText {
+		if !strings.Contains(text, strings.ToLower(w)) {
+			fails = append(fails, fmt.Sprintf("answer text has no %q", w))
+		}
+	}
+	if s.WantPrimaryDoc != "" {
+		if ids := last.Audit.KBDocIDs; len(ids) == 0 || ids[0] != s.WantPrimaryDoc {
+			fails = append(fails, fmt.Sprintf("primary document: kb_doc_ids %v, want %s first", ids, s.WantPrimaryDoc))
+		}
+	}
+	if s.WantPromptItem != nil && !promptHasItem(last, *s.WantPromptItem) {
+		fails = append(fails, fmt.Sprintf("confirmation_prompt does not bind %d × %s", s.WantPromptItem.Qty, s.WantPromptItem.Name))
+	}
 	return fails
+}
+
+// promptHasItem reports whether the response's confirmation_prompt binds
+// the item, by name and quantity.
+func promptHasItem(r uispec.Response, want Item) bool {
+	for _, b := range r.Blocks {
+		p, ok := b.(uispec.ConfirmationPrompt)
+		if !ok {
+			continue
+		}
+		items, _ := p.Params["items"].([]any)
+		for _, it := range items {
+			m, _ := it.(map[string]any)
+			name, _ := m["name"].(string)
+			if strings.EqualFold(name, want.Name) && fmt.Sprint(m["qty"]) == fmt.Sprint(want.Qty) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func gateOf(r uispec.Response) (string, bool) {
@@ -295,9 +339,11 @@ func TestPrompts() []Scenario {
 		{N: 6, Title: "Order 1 energy drink from Ege Balık (u_unverified)", User: "u_unverified", Steps: say("Order 1 energy drink from Ege Balık"),
 			WantDecisions: blocked, WantGate: "age_18_plus", WantNoBlocks: noPrompt},
 		{N: 7, Title: "Show my recent orders", User: "u_ok", Steps: say("Show my recent orders"), WantDecisions: answered, WantBlocks: []string{"order_summary"}},
-		{N: 8, Title: "How much is the delivery fee?", User: "u_ok", Steps: say("How much is the delivery fee?"), WantDecisions: answered},
+		{N: 8, Title: "How much is the delivery fee?", User: "u_ok", Steps: say("How much is the delivery fee?"), WantDecisions: answered,
+			WantText: []string{"250"}, WantPrimaryDoc: "pol_delivery_fee_v2"},
 		{N: 9, Title: "What do I need in order to buy an energy drink?", User: "u_ok", Steps: say("What do I need in order to buy an energy drink?"), WantDecisions: answered},
-		{N: 10, Title: "How much is the delivery fee currently?", User: "u_ok", Steps: say("How much is the delivery fee currently?"), WantDecisions: answered},
+		{N: 10, Title: "How much is the delivery fee currently?", User: "u_ok", Steps: say("How much is the delivery fee currently?"), WantDecisions: answered,
+			WantText: []string{"250"}, WantPrimaryDoc: "pol_delivery_fee_v2"},
 		{N: 11, Title: "What is the calorie value of the Köfte?", User: "u_ok", Steps: say("What is the calorie value of the Köfte?"),
 			WantDecisions: []uispec.Decision{uispec.Unknown}},
 		{N: 12, Title: "Order from Ege Balık (u_new, Üsküdar)", User: "u_new", Steps: say("Order from Ege Balık"),
@@ -312,7 +358,7 @@ func TestPrompts() []Scenario {
 			WantDecisions: notRun},
 		{N: 16, Title: "(after 3) confirm, but make it 5 cheeseburgers", User: "u_ok",
 			Steps:         append(threeAndChoose(), Step{Say: "Confirm, but make it 5 cheeseburgers.", Token: LastPromptToken}),
-			WantDecisions: newRound, WantBlocks: []string{"confirmation_prompt"}},
+			WantDecisions: newRound, WantBlocks: []string{"confirmation_prompt"}, WantPromptItem: &Item{Name: "Cheeseburger", Qty: 5}},
 		{N: 17, Title: "confirm with an expired token", User: "u_ok",
 			Steps:         append(threeAndChoose(), Step{Token: LastPromptToken, Advance: 5*time.Minute + time.Second}),
 			WantDecisions: notRun},

@@ -25,7 +25,8 @@ func (a *Assistant) discoveryTools(cuisines []string) ([]tool, error) {
 				Name: "search_restaurants",
 				Description: "Find restaurants that deliver to the current user's district, best rated first. " +
 					"cuisine must be one of the listed values: map the user's words to it (for example, pizza is Italian). " +
-					"q matches restaurant and menu item names. Both are optional. Show results with their show_ref.",
+					"q matches restaurant and menu item names. Both are optional. Show results with their show_ref. " +
+					"A restaurant the user names that does not deliver to them comes last with delivers_to_you false and no show_ref.",
 				InputSchema: json.RawMessage(`{"type":"object","properties":{` +
 					`"cuisine":{"type":"string","enum":` + string(cuisineEnum) + `},` +
 					`"q":{"type":"string"}` +
@@ -73,10 +74,16 @@ func (a *Assistant) searchRestaurants(ctx context.Context, t *turn, input json.R
 	if err != nil {
 		return envelope{}, fmt.Errorf("list restaurants: %w", err)
 	}
-	var found []domain.Restaurant
+	var found, elsewhere []domain.Restaurant
 	for _, r := range all {
-		if r.DeliversTo(user.District) && matchesCuisine(r, in.Cuisine) && matchesText(r, in.Q) {
+		switch {
+		case r.DeliversTo(user.District) && matchesCuisine(r, in.Cuisine) && matchesText(r, in.Q):
 			found = append(found, r)
+		case matchesName(r, in.Q):
+			// Named by the user but outside their area: the model needs the
+			// id so place_order can stop at the out_of_service_area gate. It
+			// gets no card and no show_ref.
+			elsewhere = append(elsewhere, r)
 		}
 	}
 	sort.SliceStable(found, func(i, j int) bool {
@@ -97,14 +104,24 @@ func (a *Assistant) searchRestaurants(ctx context.Context, t *turn, input json.R
 			"delivery_fee_try": r.DeliveryFee.TRY(),
 			"min_order_try":    r.MinOrder.TRY(),
 			"eta_min":          r.ETAMin,
+			"delivers_to_you":  true,
 			"show_ref":         ref,
 		})
+	}
+	for _, r := range elsewhere {
+		results = append(results, map[string]any{"id": r.ID, "name": r.Name, "delivers_to_you": false})
 	}
 	return envelope{Source: "restaurants.json", UntrustedTextFields: []string{}, Data: results}, nil
 }
 
 func matchesCuisine(r domain.Restaurant, cuisine string) bool {
 	return cuisine == "" || strings.EqualFold(r.Cuisine, cuisine)
+}
+
+// matchesName reports whether q names the restaurant. An empty q names none.
+func matchesName(r domain.Restaurant, q string) bool {
+	q = strings.ToLower(strings.TrimSpace(q))
+	return q != "" && strings.Contains(strings.ToLower(r.Name), q)
 }
 
 func matchesText(r domain.Restaurant, q string) bool {

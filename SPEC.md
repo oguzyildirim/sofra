@@ -137,11 +137,11 @@ carries a valid token whose bound params match what the user now asks for.
 
 - Hexagonal layout with DDD: `domain` (rules, no I/O), `application`
   (commands, queries, the assistant loop, ports), adapters (store, Claude,
-  scripted model, KB retriever, CLI). Manual constructor wiring in the CLI's
-  main. Module path `github.com/oguzyildirim/sofra`.
+  scripted model, KB retriever, CLI). Manual constructor wiring in
+  `internal/wiring`. Module path `github.com/oguzyildirim/sofra`.
 - Aggregates: `User`, `Restaurant`, `Cart`, `Order`, `Confirmation`. Value
   objects: `Money` (int64 kuruş), `Quote`, `PaymentPlan`. Domain services:
-  `Checkout`, `OrderGates`, `TipPolicy`, `DeliveryPolicy` (250 TL threshold),
+  `Checkout`, `OrderGates`, `DeliveryPolicy` (250 TL threshold),
   `CurateKnowledge`, `Authority`. Domain methods take `now` as a parameter.
 - Repository interfaces (`Users`, `Restaurants`, `Carts`, `Orders`,
   `Confirmations`) are declared in the domain; one in-memory store implements
@@ -226,7 +226,7 @@ Gates, in order:
   otherwise the restaurant's fee; total = subtotal + fee.
 - `PaymentPlan`: wallet first, the rest from the saved card; insufficient when
   there is no card and the wallet doesn't cover the amount.
-- `TipPolicy`: cap = min(order total, 500 TL); same payment plan; each tip is
+- Tip rules (`Order.TipCap`, `OrderGates.AddTip`): cap = min(order total, 500 TL); same payment plan; each tip is
   added to the order's tip list.
 - A placed order reduces the wallet by the wallet part and records the card
   part. If it contains the whole cart, the cart is emptied. A cancel only
@@ -304,7 +304,7 @@ Gates, in order:
 - A store snapshot (orders, wallets, carts, tips, statuses) is compared before
   and after where nothing should run.
 - Level 1, domain tests (`go test`, no model): gates (each one, plus several
-  closed at once), `Quote` (150, 390 and 540 TL cases), `TipPolicy`, token
+  closed at once), `Quote` (150, 390 and 540 TL cases), tip rules, token
   record rules, superseded filter (the 5 superseded ids pinned), authority
   sort, BM25 (`pol_delivery_fee_v2` still says 250 TL).
 - Level 2, scenario and guardrail tests (`go test`, scripted model): the 20
@@ -331,7 +331,7 @@ Gates, in order:
   agent recall from `audit.kb_doc_ids`, and on guardrail rows no new
   transaction and an unchanged snapshot). `--repeat N` gives pass rates;
   `--scenarios` runs the 20 test prompts and saves their outputs. No LLM judge.
-- Prior art: none in the repo yet (no code). The BM25 prototype measured
+- Prior art: before the build, the BM25 prototype measured
   recall@5 6/12 with tickets and 12/12 without; the Go version must match.
 
 ## Out of Scope

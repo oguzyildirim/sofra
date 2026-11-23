@@ -1,6 +1,6 @@
 # Assumptions
 
-How I read the unclear parts of the case (`README.md`).
+How I read the unclear parts of the case.
 
 ### Reference date
 
@@ -57,7 +57,8 @@ announcement. Announcements never override restaurant data (case rule 7).
 `audit.kb_doc_ids`", but the schema has no such field.
 
 **Decision:** I add `kb_doc_ids` to `audit` as an ordered list. Go sorts it so
-the most trusted document comes first.
+the most trusted document comes first. Among documents of the same kind, the
+model's order stays.
 
 ### Errors that are not gates
 

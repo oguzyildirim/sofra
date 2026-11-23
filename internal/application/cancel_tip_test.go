@@ -284,11 +284,13 @@ func TestTokenIsGoodForOneConfirmTurn(t *testing.T) {
 		name string
 		turn []application.ModelTurn
 	}{
+		// Go sends respond back once on a confirm turn; these models ignore that too.
 		{"model asks a question instead", []application.ModelTurn{
+			scripted.Respond(scripted.RespondInput{Markdown: "Which card?", Decision: "clarify", Chips: []string{"Wallet", "Card"}}),
 			scripted.Respond(scripted.RespondInput{Markdown: "Which card?", Decision: "clarify", Chips: []string{"Wallet", "Card"}}),
 		}},
 		{"command fails with a tool error", []application.ModelTurn{addTip("u_ok_o9", 9999), respond("Done.")}},
-		{"model runs another action", []application.ModelTurn{cancelOrder("u_ok_o9"), respond("Confirm the cancel?")}},
+		{"model runs another action", []application.ModelTurn{cancelOrder("u_ok_o9"), respond("Confirm the cancel?"), respond("Confirm the cancel?")}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

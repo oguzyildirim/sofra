@@ -259,7 +259,9 @@ func (a *Assistant) addTip(ctx context.Context, t *turn, input json.RawMessage) 
 		},
 		apply: func(s orderState, c domain.Confirmation) (domain.Order, domain.User) {
 			if s.order.HasTip(c.IdempotencyKey()) {
-				return s.order, s.user // one approval, one tip
+				// One approval, one tip. A backstop: Check already rejects a
+				// spent token (see PlaceOrder).
+				return s.order, s.user
 			}
 			u := s.user
 			u.WalletBalance -= s.check.Plan.Wallet

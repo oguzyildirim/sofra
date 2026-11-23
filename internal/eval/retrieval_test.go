@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/oguzyildirim/sofra/data"
 	"github.com/oguzyildirim/sofra/internal/domain"
 	"github.com/oguzyildirim/sofra/internal/eval"
 )
@@ -96,5 +97,29 @@ func TestRetrievalReportsSearchErrors(t *testing.T) {
 	_, err := eval.Retrieval(context.Background(), []eval.Row{{ID: "x", Question: "fail", ExpectedDocIDs: []string{"a"}}}, fakeRetriever{})
 	if err == nil || !strings.Contains(err.Error(), "x") {
 		t.Errorf("Retrieval() error = %v, want one that names the row", err)
+	}
+}
+
+// The real index on the real rows: a change to tokenizing, weights or the
+// superseded filter must not lower the scores the docs report.
+func TestRetrievalOnTheRealKnowledgeBase(t *testing.T) {
+	t.Parallel()
+	ix, err := loadIndex()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := eval.LoadRows(data.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report, err := eval.Retrieval(context.Background(), rows, ix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hits, n := report.Recall(); hits != 12 || n != 12 {
+		t.Errorf("recall@5 = %d/%d, want 12/12", hits, n)
+	}
+	if hits, n := report.Primary(); hits != 2 || n != 2 {
+		t.Errorf("primary@1 = %d/%d, want 2/2", hits, n)
 	}
 }

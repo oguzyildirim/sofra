@@ -122,7 +122,9 @@ func (a *Assistant) redeemOrder(ctx context.Context, t *turn, rest domain.Restau
 			return err // a token error; the caller tells the model
 		}
 		// One approval, one execution: if this key already made an order,
-		// return it and create nothing.
+		// return it and create nothing. Today Check already rejects a spent
+		// token and the spend and the save commit together, so this is a
+		// backstop for a store where they could come apart.
 		if existing, ok := tx.OrderByKey(c.IdempotencyKey()); ok {
 			order = existing
 			return nil

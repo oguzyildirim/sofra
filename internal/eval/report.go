@@ -129,6 +129,10 @@ func writeAnswers(b *strings.Builder, r *AnswerReport) Cost {
 		total = total.Add(rowCost)
 	}
 	passed, rows := r.RowsPassed()
+	if tokenRows := r.tokenRows(); len(tokenRows) > 0 {
+		fmt.Fprintf(b, "\n%s are reject_invalid_token rows. Each runs as one fresh turn with no token, so it can only check that nothing ran. Test prompts 14-17 test real tokens across turns.\n",
+			strings.Join(tokenRows, ", "))
+	}
 	fmt.Fprintf(b, "\n- Rows that passed every run: %d/%d\n", passed, rows)
 	fmt.Fprintf(b, "- Agent recall@5 (an expected document in audit.kb_doc_ids): %d/%d runs\n", expectedHits, expectedRuns)
 	fmt.Fprintf(b, "- Agent primary@1 (the leading kb_doc_ids entry is the primary document): %d/%d runs\n", primaryHits, primaryRuns)

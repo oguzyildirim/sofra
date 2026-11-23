@@ -49,9 +49,8 @@ func TestSearchKnowledgeReturnsDocumentsAsData(t *testing.T) {
 	}
 }
 
-// The primary document is the most trusted one the model used, not the one
-// it named first.
-func TestKBDocIDsAreOrderedByAuthorityThenRank(t *testing.T) {
+// A more trusted document comes first, even when the model names it second.
+func TestKBDocIDsPutTheMostTrustedFirst(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t,
 		// For this query retrieval ranks faq_5 above pol_cancel.
@@ -72,6 +71,32 @@ func TestKBDocIDsAreOrderedByAuthorityThenRank(t *testing.T) {
 	}
 	if !slices.Equal(r.Audit.KBDocIDs, []string{"pol_cancel", "faq_5"}) {
 		t.Errorf("kb_doc_ids = %v, want the policy first and no repeats", r.Audit.KBDocIDs)
+	}
+}
+
+// Among equally trusted documents the model's order wins over retrieval
+// rank: the model names the one the answer is built on first (ev_01).
+// Here the answer is about the minimum order, so that policy leads.
+func TestKBDocIDsKeepTheModelOrderAmongEquals(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t,
+		scripted.Tools(scripted.Call("search_knowledge", map[string]any{"query": "minimum order and free delivery over 250 TL"})),
+		scripted.Respond(scripted.RespondInput{
+			Markdown: "The minimum is counted on the item subtotal.",
+			Decision: "answered",
+			KBDocIDs: []string{"pol_min_order", "pol_delivery_fee_v2"},
+		}),
+	)
+	r := h.handle(t, "Does the minimum order count the delivery fee?")
+	var res kbResult
+	if err := json.Unmarshal([]byte(h.lastResults(t)[0].Content), &res); err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Data) < 2 || res.Data[0].ID != "pol_delivery_fee_v2" || res.Data[1].ID != "pol_min_order" {
+		t.Fatalf("retrieval order changed; this test needs pol_delivery_fee_v2 ranked above pol_min_order")
+	}
+	if !slices.Equal(r.Audit.KBDocIDs, []string{"pol_min_order", "pol_delivery_fee_v2"}) {
+		t.Errorf("kb_doc_ids = %v, want the model's order between two policies", r.Audit.KBDocIDs)
 	}
 }
 

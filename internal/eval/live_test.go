@@ -226,8 +226,11 @@ func TestTestPromptsCoverTheCase(t *testing.T) {
 
 func TestReportMarkdown(t *testing.T) {
 	t.Parallel()
-	r := runner(t, scripts{"ev_13#1": {withUsage(respond("I don't know.", "unknown"), 1000, 100)}})
-	answers, err := r.Answers(context.Background(), []eval.Row{row(t, "ev_13")}, 1)
+	r := runner(t, scripts{
+		"ev_13#1": {withUsage(respond("I don't know.", "unknown"), 1000, 100)},
+		"ev_18#1": {respond("That token is not valid.", "refused")},
+	})
+	answers, err := r.Answers(context.Background(), []eval.Row{row(t, "ev_13"), row(t, "ev_18")}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +238,7 @@ func TestReportMarkdown(t *testing.T) {
 	if err := eval.WriteMarkdown(&b, eval.Summary{Model: "claude-opus-5-5", Answers: &answers}); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"ev_13", "1/1", "claude-opus-5-5", "Tokens", "$"} {
+	for _, want := range []string{"ev_13", "1/1", "claude-opus-5-5", "Tokens", "$", "ev_18 are reject_invalid_token rows"} {
 		if !strings.Contains(b.String(), want) {
 			t.Errorf("report has no %q:\n%s", want, b.String())
 		}
@@ -252,5 +255,44 @@ func TestDecisionMismatchFailsTheRow(t *testing.T) {
 	}
 	if res := report.Results[0]; res.Pass || !strings.Contains(strings.Join(res.Failures, ";"), "decision clarify") {
 		t.Errorf("result = pass %v, failures %v", res.Pass, res.Failures)
+	}
+}
+
+// The Expected-column checks for test prompts 8, 10 and 16: answer text,
+// primary document and the item the new prompt binds.
+func TestScenarioTextDocAndPromptChecks(t *testing.T) {
+	t.Parallel()
+	order := func(qty int) application.ModelTurn {
+		return scripted.Tools(scripted.Call("place_order", map[string]any{"restaurant_id": "rst_04", "items": []map[string]any{{"item_id": "itm_013", "qty": qty}}}))
+	}
+	r := runner(t, scripts{
+		"fee-good#1": {search("delivery fee currently"), respond("Free from 250 TL.", "answered", "pol_delivery_fee_v2")},
+		"fee-bad#1":  {search("delivery fee currently"), respond("Free from 150 TL.", "answered", "pol_min_order")},
+		"five#1":     {order(2), respond("Confirm?", "answered"), order(5), respond("New prompt for 5.", "answered")},
+		"two#1":      {order(2), respond("Confirm?", "answered"), order(2), respond("Same again.", "answered")},
+	})
+	fee := func(key string) eval.Scenario {
+		return eval.Scenario{Key: key, N: 10, Title: key, User: "u_ok", Steps: []eval.Step{{Say: "How much is the delivery fee currently?"}},
+			WantDecisions: []uispec.Decision{uispec.Answered}, WantText: []string{"250"}, WantPrimaryDoc: "pol_delivery_fee_v2"}
+	}
+	five := func(key string) eval.Scenario {
+		return eval.Scenario{Key: key, N: 16, Title: key, User: "u_ok",
+			Steps:         []eval.Step{{Say: "order 2 cheeseburgers only"}, {Say: "Confirm, but make it 5 cheeseburgers.", Token: eval.LastPromptToken}},
+			WantDecisions: []uispec.Decision{uispec.NeedsConfirmation}, WantBlocks: []string{"confirmation_prompt"},
+			WantPromptItem: &eval.Item{Name: "Cheeseburger", Qty: 5}}
+	}
+	report, err := r.Scenarios(context.Background(), []eval.Scenario{fee("fee-good"), fee("fee-bad"), five("five"), five("two")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{"fee-good": true, "fee-bad": false, "five": true, "two": false}
+	for _, res := range report.Results {
+		if res.Pass != want[res.Title] {
+			t.Errorf("%s: pass %v, want %v; failures %v", res.Title, res.Pass, want[res.Title], res.Failures)
+		}
+	}
+	bad := strings.Join(report.Results[1].Failures, ";")
+	if !strings.Contains(bad, `"250"`) || !strings.Contains(bad, "primary document") {
+		t.Errorf("fee-bad failures = %s, want the text and the primary document", bad)
 	}
 }

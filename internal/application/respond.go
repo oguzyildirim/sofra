@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"unicode/utf8"
 
+	"github.com/oguzyildirim/sofra/internal/domain"
 	"github.com/oguzyildirim/sofra/internal/uispec"
 )
 
@@ -25,7 +26,8 @@ var respondSpec = ToolSpec{
 	Name: "respond",
 	Description: "End the turn. markdown: the answer text. show: show_ref values of tool results from this turn to display as cards. " +
 		"decision: answered, clarify (you ask the user to choose; give at least 2 chips), unknown (the data and documents do not answer it), " +
-		"or refused. kb_doc_ids: ids of documents you used. chips: short reply suggestions, no numbers. reason: one short sentence.",
+		"or refused. kb_doc_ids: ids of documents you used, the one the answer is built on first. chips: short reply suggestions, no numbers. reason: one short sentence. " +
+		"asks_for: what the user asks the app to do in this turn: order, cancel or tip; none for questions and browsing.",
 	Strict: true,
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` +
 		`"markdown":{"type":"string"},` +
@@ -33,8 +35,9 @@ var respondSpec = ToolSpec{
 		`"decision":{"type":"string","enum":["answered","clarify","unknown","refused"]},` +
 		`"kb_doc_ids":{"type":"array","items":{"type":"string"}},` +
 		`"chips":{"type":"array","items":{"type":"string"}},` +
-		`"reason":{"type":"string"}` +
-		`},"required":["markdown","show","decision","kb_doc_ids","chips","reason"],"additionalProperties":false}`),
+		`"reason":{"type":"string"},` +
+		`"asks_for":{"type":"string","enum":["order","cancel","tip","none"]}` +
+		`},"required":["markdown","show","decision","kb_doc_ids","chips","reason","asks_for"],"additionalProperties":false}`),
 }
 
 type respondInput struct {
@@ -44,6 +47,15 @@ type respondInput struct {
 	KBDocIDs []string        `json:"kb_doc_ids"`
 	Chips    []string        `json:"chips"`
 	Reason   string          `json:"reason"`
+	AsksFor  string          `json:"asks_for"` // order, cancel, tip or none; empty means none
+}
+
+// askedCommands maps respond's asks_for to the command that must run before
+// the turn may end, so the trusted layer, not the model, checks the gates.
+var askedCommands = map[string]string{
+	"order":  string(domain.ActionPlaceOrder),
+	"cancel": string(domain.ActionCancelOrder),
+	"tip":    string(domain.ActionAddTip),
 }
 
 // parseRespond decodes and checks a respond call. Its errors go back to the
@@ -57,6 +69,9 @@ func parseRespond(input json.RawMessage) (respondInput, error) {
 	case uispec.Answered, uispec.Clarify, uispec.Unknown, uispec.Refused:
 	default:
 		return respondInput{}, fmt.Errorf("decision %q is not allowed", in.Decision)
+	}
+	if _, ok := askedCommands[in.AsksFor]; !ok && in.AsksFor != "" && in.AsksFor != "none" {
+		return respondInput{}, fmt.Errorf("asks_for %q is not allowed", in.AsksFor)
 	}
 	switch {
 	case len(bytes.TrimSpace([]byte(in.Markdown))) == 0:

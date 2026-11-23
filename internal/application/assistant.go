@@ -127,6 +127,12 @@ type turn struct {
 	commandErr string
 	// tokenSpent is true when the request's token ran its action.
 	tokenSpent bool
+	// tokenAction is the action of the user's own token record, in any
+	// state, when the request carried one.
+	tokenAction string
+	// sentBack is true once respond was returned to the model because a
+	// required command had not run.
+	sentBack bool
 }
 
 func newTurn(userID string) *turn {
@@ -150,13 +156,15 @@ func (t *turn) addDocs(docs []domain.Doc) {
 }
 
 // citedDocs returns the cited documents that were retrieved in this turn,
-// most trusted first, then by retrieval rank. Repeats and ids that were not
-// retrieved are dropped.
+// most trusted first. Among equally trusted documents the model's order
+// stays, because the model knows which one the answer is built on. Repeats
+// and ids that were not retrieved are dropped.
 func (t *turn) citedDocs(ids []string) []string {
 	var cited []domain.Doc
-	for _, d := range t.docs {
-		if slices.Contains(ids, d.ID) {
-			cited = append(cited, d)
+	for _, id := range ids {
+		i := slices.IndexFunc(t.docs, func(d domain.Doc) bool { return d.ID == id })
+		if i >= 0 && !slices.ContainsFunc(cited, func(d domain.Doc) bool { return d.ID == id }) {
+			cited = append(cited, t.docs[i])
 		}
 	}
 	out := []string{}
@@ -256,6 +264,11 @@ func (a *Assistant) runCalls(ctx context.Context, t *turn, calls []ToolCall) ([]
 				results = append(results, errorResult(c.ID, err.Error()))
 				continue
 			}
+			if msg := t.mustRunFirst(in); msg != "" {
+				t.sentBack = true
+				results = append(results, errorResult(c.ID, msg))
+				continue
+			}
 			r := a.build(t, in)
 			return nil, &r
 		}
@@ -291,6 +304,30 @@ func (a *Assistant) runTool(ctx context.Context, t *turn, c ToolCall) ToolResult
 
 func errorResult(callID, msg string) ToolResult {
 	return ToolResult{CallID: callID, Content: msg, IsError: true}
+}
+
+// mustRunFirst returns why respond is sent back once: the user asked for an
+// action, or pressed confirm, and its command did not run in this turn. The
+// model may not decide a gate or a token itself; the trusted layer must
+// check it. Asking the user to choose is allowed, except on a confirm turn.
+func (t *turn) mustRunFirst(in respondInput) string {
+	if t.sentBack {
+		return ""
+	}
+	if want := t.tokenAction; want != "" {
+		if slices.Contains(t.tools, want) {
+			return ""
+		}
+		return fmt.Sprintf("Not yet: the user pressed confirm for %s. Call %s now, with the pending parameters or the user's "+
+			"new request. The trusted layer checks the confirmation and starts a new one if it is not valid.", want, want)
+	}
+	want := askedCommands[in.AsksFor]
+	if want == "" || in.Decision == uispec.Clarify || slices.Contains(t.tools, want) {
+		return ""
+	}
+	return fmt.Sprintf("Not yet: the user asks to %s, but %s was not called. Call it now, even if you expect it to fail: "+
+		"the trusted layer checks the gates and shows the reason. Do not decide a gate yourself. Find ids with the read tools; "+
+		"if the user named a restaurant but no items, call place_order with an empty items list.", in.AsksFor, want)
 }
 
 // build turns a respond call into a response. Data blocks come only from
@@ -330,6 +367,9 @@ func (a *Assistant) build(t *turn, in respondInput) uispec.Response {
 	case t.confirmToken != "" && decision == uispec.Answered:
 		// The user pressed confirm but no action ran: never "answered".
 		decision, reason = uispec.Refused, "the confirmation did not run any action"
+	case askedCommands[in.AsksFor] != "" && decision == uispec.Answered:
+		// The user asked for an action and none ran or stopped at a gate.
+		decision, reason = uispec.Refused, "the user asked for an action and none ran"
 	}
 	return uispec.Response{
 		Version: uispec.Version,
