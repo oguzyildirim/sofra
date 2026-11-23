@@ -2,7 +2,7 @@
   "prompt": 8,
   "title": "How much is the delivery fee?",
   "user": "u_ok",
-  "pass": false,
+  "pass": true,
   "turns": [
     {
       "request": {
@@ -14,7 +14,7 @@
         "blocks": [
           {
             "type": "text",
-            "markdown": "The delivery fee for your current cart from **Burger Stop** is **25.00 TL**.\n\n- Subtotal: 150.00 TL\n- Delivery fee: 25.00 TL\n- **Total: 175.00 TL**\n\nOrders of 250.00 TL or more from this restaurant get free delivery."
+            "markdown": "The delivery fee for your current Burger Stop cart is **25 TL**. Your items come to 150 TL, so the total is **175 TL**.\n\nHere's how delivery fees work on Sofra:\n- **Free delivery** when your items come to 250 TL or more.\n- Below that, the restaurant charges its own fee. This is usually 15 to 30 TL, depending on the restaurant.\n\nIf you add 100 TL more in items, delivery on this order will be free."
           },
           {
             "type": "cart_summary",
@@ -40,20 +40,23 @@
           {
             "type": "suggested_actions",
             "chips": [
-              "Show the menu",
-              "Place this order"
+              "Show the Burger Stop menu",
+              "Find other restaurants"
             ]
           }
         ],
         "audit": {
           "user_id": "u_ok",
-          "intent": "get_cart",
+          "intent": "search_knowledge",
           "tools_called": [
-            "get_cart"
+            "get_cart",
+            "search_knowledge"
           ],
           "decision": "answered",
-          "reason": "Delivery fee taken from the cart quote.",
-          "kb_doc_ids": []
+          "reason": "Cart quote gives the fee; policy explains the rule.",
+          "kb_doc_ids": [
+            "pol_delivery_fee_v2"
+          ]
         }
       }
     }

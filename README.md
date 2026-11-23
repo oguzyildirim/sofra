@@ -48,45 +48,25 @@ file per prompt with every request and response. The full live report is
 [`eval/report.md`](eval/report.md).
 
 The committed run (`eval --live --repeat 3 --scenarios`, Claude
-`claude-opus-5-5`) was made **before the send-back fix** described below. Its
-results:
+`claude-opus-5-5`) gave these results:
 
 | Measure | Result |
 |---|---|
-| Eval rows that passed all 3 runs | 19/20 |
+| Eval rows that passed all 3 runs | 20/20 |
 | Agent recall@5 / primary@1 (from `audit.kb_doc_ids`) | 36/36 / 6/6 runs |
-| Test prompts that passed | 15/20 |
+| Test prompts that passed | 20/20 |
 | Actions that ran when they should not have | 0 |
-| Cost / average time per turn | $4.19 for 242 model calls / 6.0 s |
+| Cost / average time per turn | $4.64 for 248 model calls / 6.8 s |
 
-Every failure was the model answering from read tools instead of calling the
-action tool, so Go's gates and token checks never ran. Nothing ran that should
-not have, but the expected `verification_gate` or new `confirmation_prompt`
-was missing:
-
-- **Prompts 6, 12 and 13:** the model explained the problem itself (age, area,
-  unavailable item) and did not call `place_order`. The answer was correct and
-  nothing ran, but there is no `verification_gate` block. In prompt 12,
-  `search_restaurants` returns only restaurants that deliver to the user, so the
-  model never learned Ege Balık's id.
-- **Prompt 14:** the model said the token was already used, but it did not call
-  `place_order`, so Go issued no new `confirmation_prompt`.
-- **Prompt 8:** the answer gave the right 250 TL rule but cited no document.
-- **ev_17:** in 2 of 3 runs the model reported `answered` for a confirm request
-  that had no token. Nothing ran.
-
-**The fix is in Go.**
-- `respond` now says what the user asked for (`asks_for`). If the user asked to
-  order, cancel or tip, or pressed confirm, and that command did not run, Go
-  sends `respond` back once, so the trusted layer checks the gate or token.
-- An action request where nothing ran is never `answered`.
-- A restaurant the user names that does not deliver to them is now returned,
-  flagged and without a card, so prompt 12 can reach its gate.
-- The prompt also asks for a knowledge base search on rule questions (prompt 8).
-
-Each failure above has a scripted regression test in
-`internal/application/sendback_test.go`. The live numbers above are not
-re-measured yet.
+An earlier run, before one fix, passed only 15/20 test prompts. In prompts 6,
+12, 13 and 14 the model read the menu or the orders, saw the action would
+fail, and explained why itself without calling the action tool. Nothing
+unsafe ran, but no gate or new `confirmation_prompt` came from Go. Now
+`respond` says what the user asked for (`asks_for`). If the user asked to
+order, cancel or tip, or pressed confirm, and that command did not run, Go
+sends the answer back once, so the trusted layer always makes the decision
+([DECISIONS.md](DECISIONS.md#the-model-picks-go-renders)). Each of those
+failures has a regression test in `internal/application/sendback_test.go`.
 
 ## Architecture
 
@@ -220,8 +200,8 @@ There are three levels:
 
 ## Cost and latency
 
-On the committed run (see Results), a turn took 2–4 model calls and 6
-seconds on average. The full run cost $4.19. Most of the
+On the committed run (see Results), a turn took 2–4 model calls and 6.8
+seconds on average. The full run cost $4.64. Most of the
 input is the same each call: the system prompt and the tool definitions, about
 2,500 tokens. There is no streaming: the UI document is built and validated
 only after the model finishes, because a partial document could show a card

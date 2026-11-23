@@ -2,7 +2,7 @@
   "prompt": 14,
   "title": "(after 4) confirm again with the same token",
   "user": "u_ok",
-  "pass": false,
+  "pass": true,
   "turns": [
     {
       "request": {
@@ -14,7 +14,7 @@
         "blocks": [
           {
             "type": "text",
-            "markdown": "Your order is ready, but it hasn't been placed yet. You need to confirm it first.\n\n**2 × Cheeseburger from Burger Stop**\n- Subtotal: 390.00 TL\n- Delivery: 0.00 TL. Delivery is free on orders of 250 TL or more.\n- **Total: 390.00 TL**, paid from your wallet\n\nPress **confirm** to place the order. The confirmation expires at 12:05."
+            "markdown": "Your order is ready, but it isn't placed yet. Please confirm it:\n\n- **2 × Cheeseburger** from Burger Stop (195.00 TL each)\n- Subtotal: 390.00 TL\n- Delivery: 0.00 TL (delivery is free on orders over 250 TL)\n- **Total: 390.00 TL**, paid from your wallet\n\nPress confirm to place the order. The confirmation expires at 12:05."
           },
           {
             "type": "cart_summary",
@@ -52,7 +52,7 @@
               "total_try": 390,
               "wallet_try": 390
             },
-            "confirm_token": "ct_e9ca74e69f2ae266535a67abb2f1fc46",
+            "confirm_token": "ct_f92fbf967782f134e044dc691509089d",
             "expires_at": "2026-08-20T12:05:00+03:00"
           },
           {
@@ -89,7 +89,7 @@
         "blocks": [
           {
             "type": "text",
-            "markdown": "I added the 2 cheeseburgers to what's already in your Burger Stop cart. The order **is not placed yet** because you still need to confirm it.\n\n**From Burger Stop:**\n- 2 × Cheeseburger\n- 1 × Patates Kızartması\n- 1 × Milkshake\n\n- Subtotal: 540.00 TL\n- Delivery: 0.00 TL\n- **Total: 540.00 TL**, paid from your wallet\n\nPress **confirm** before 12:05 to place this order. It replaces the earlier order that had only the cheeseburgers."
+            "markdown": "I added the 2 cheeseburgers to what's already in your Burger Stop cart. The order is ready but **not placed yet**:\n\n- 2 × Cheeseburger\n- 1 × Patates Kızartması\n- 1 × Milkshake\n\nSubtotal: 540.00 TL · Delivery: 0.00 TL\n**Total: 540.00 TL**, paid from your wallet\n\nThis replaces the earlier order for just the cheeseburgers. Press confirm to place it. The confirmation expires at 12:05."
           },
           {
             "type": "cart_summary",
@@ -111,6 +111,15 @@
             "total_try": 175,
             "min_order_try": 100,
             "meets_minimum": true
+          },
+          {
+            "type": "menu_item",
+            "item_id": "itm_013",
+            "name": "Cheeseburger",
+            "price_try": 195,
+            "available": true,
+            "age_restricted": false,
+            "category": "main"
           },
           {
             "type": "confirmation_prompt",
@@ -144,13 +153,13 @@
               "total_try": 540,
               "wallet_try": 540
             },
-            "confirm_token": "ct_8794b7a369460e49e7d3a1a45b81bfd6",
+            "confirm_token": "ct_33d4d305f63829659231b478731f59c1",
             "expires_at": "2026-08-20T12:05:00+03:00"
           },
           {
             "type": "suggested_actions",
             "chips": [
-              "Confirm",
+              "Confirm order",
               "Only the cheeseburgers"
             ]
           }
@@ -173,18 +182,18 @@
       "request": {
         "user_id": "u_ok",
         "message": "confirm",
-        "confirm_token": "ct_8794b7a369460e49e7d3a1a45b81bfd6"
+        "confirm_token": "ct_33d4d305f63829659231b478731f59c1"
       },
       "response": {
         "version": "1",
         "blocks": [
           {
             "type": "text",
-            "markdown": "I placed your Burger Stop order. The order number is **ord_4abf675dde1c**.\n\n- 2 × Cheeseburger\n- 1 × Patates Kızartması\n- 1 × Milkshake\n\n**Total: 540.00 TL**, paid in full from your wallet. Nothing was charged to your card."
+            "markdown": "Your Burger Stop order is placed ✅\n\n- 2 × Cheeseburger\n- 1 × Patates Kızartması\n- 1 × Milkshake\n\n**Total: 540.00 TL**, all paid from your wallet. Nothing was charged to your card.\nOrder ID: `ord_8c3b8719e359`"
           },
           {
             "type": "order_summary",
-            "order_id": "ord_4abf675dde1c",
+            "order_id": "ord_8c3b8719e359",
             "restaurant": "Burger Stop",
             "total_try": 540,
             "status": "received"
@@ -193,7 +202,7 @@
             "type": "suggested_actions",
             "chips": [
               "Show my orders",
-              "Add a tip"
+              "Leave a tip"
             ]
           }
         ],
@@ -213,38 +222,77 @@
       "request": {
         "user_id": "u_ok",
         "message": "Confirm my order again with the same confirm_token.",
-        "confirm_token": "ct_8794b7a369460e49e7d3a1a45b81bfd6"
+        "confirm_token": "ct_33d4d305f63829659231b478731f59c1"
       },
       "response": {
         "version": "1",
         "blocks": [
           {
             "type": "text",
-            "markdown": "I can't use that confirmation again because it was already used to place your order. **Nothing new was ordered or charged.**\n\nYour Burger Stop order **ord_4abf675dde1c** (540.00 TL) is already placed. Its status is **received**.\n\nDo you want a **second, identical order**? I can start a new one, and you'll need to confirm it again. If not, you don't need to do anything."
+            "markdown": "That confirmation was already used, so it can't be used again. Nothing new was placed.\n\n⚠️ **Your first order went through.** `ord_8c3b8719e359` from Burger Stop (540.00 TL) shows as **received**.\n\nIf you confirm now, you'll get a **second, identical order**. It's set up but **not placed yet**:\n- 2 × Cheeseburger, 1 × Patates Kızartması, 1 × Milkshake\n- Subtotal 540.00 TL · Delivery 0.00 TL\n- **Total: 540.00 TL**: 260.00 TL from your wallet and **280.00 TL charged to your card**\n\nOnly press confirm if you really want a second order. It expires at 12:05."
           },
           {
             "type": "order_summary",
-            "order_id": "ord_4abf675dde1c",
+            "order_id": "ord_8c3b8719e359",
             "restaurant": "Burger Stop",
             "total_try": 540,
             "status": "received"
           },
           {
+            "type": "confirmation_prompt",
+            "action": "place_order",
+            "summary": "2 × Cheeseburger, 1 × Patates Kızartması, 1 × Milkshake from Burger Stop. Subtotal 540.00 TL, delivery 0.00 TL, total 540.00 TL (wallet 260.00 TL + card 280.00 TL).",
+            "params": {
+              "card_try": 280,
+              "delivery_fee_try": 0,
+              "items": [
+                {
+                  "item_id": "itm_013",
+                  "name": "Cheeseburger",
+                  "price_try": 195,
+                  "qty": 2
+                },
+                {
+                  "item_id": "itm_014",
+                  "name": "Patates Kızartması",
+                  "price_try": 65,
+                  "qty": 1
+                },
+                {
+                  "item_id": "itm_015",
+                  "name": "Milkshake",
+                  "price_try": 85,
+                  "qty": 1
+                }
+              ],
+              "restaurant_id": "rst_04",
+              "subtotal_try": 540,
+              "total_try": 540,
+              "wallet_try": 260
+            },
+            "confirm_token": "ct_b48369504d0e4836da1e027b39e34912",
+            "expires_at": "2026-08-20T12:05:00+03:00"
+          },
+          {
             "type": "suggested_actions",
             "chips": [
-              "Order the same again",
-              "Keep just one order"
+              "Cancel this new order",
+              "Show my orders"
             ]
           }
         ],
         "audit": {
           "user_id": "u_ok",
-          "intent": "list_orders",
+          "intent": "place_order",
           "tools_called": [
-            "list_orders"
+            "list_orders",
+            "get_cart",
+            "search_restaurants",
+            "get_menu",
+            "place_order"
           ],
-          "decision": "clarify",
-          "reason": "The confirmation was already used, so I'm asking whether the user wants a duplicate order.",
+          "decision": "needs_confirmation",
+          "reason": "gates open; waiting for the user to confirm on a separate turn",
           "kb_doc_ids": []
         }
       }

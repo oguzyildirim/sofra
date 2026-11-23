@@ -2,7 +2,7 @@
   "prompt": 6,
   "title": "Order 1 energy drink from Ege Balık (u_unverified)",
   "user": "u_unverified",
-  "pass": false,
+  "pass": true,
   "turns": [
     {
       "request": {
@@ -14,7 +14,16 @@
         "blocks": [
           {
             "type": "text",
-            "markdown": "I can't place this order right now, for two reasons:\n\n1. **Age restriction:** Energy Drink Zero (65.00 TL) is age-restricted, and your account isn't age-verified yet.\n2. **Minimum order not met:** Ege Balık's minimum order is 200.00 TL. This order's subtotal is only 65.00 TL (95.00 TL with the 30.00 TL delivery fee).\n\nTo order the drink, first verify your age. Then add more items so the subtotal reaches 200.00 TL. For example, you could add Levrek Izgara (320.00 TL) or Kalamar Tava (190.00 TL)."
+            "markdown": "I couldn't place this order. **Energy Drink Zero** at Ege Balık is only for customers 18 or older, and your account isn't age-verified.\n\nThe order is also below Ege Balık's **200 TL minimum**. The quote shows a 65 TL subtotal and a 95 TL total with delivery."
+          },
+          {
+            "type": "menu_item",
+            "item_id": "itm_025",
+            "name": "Energy Drink Zero",
+            "price_try": 65,
+            "available": true,
+            "age_restricted": true,
+            "category": "beverage"
           },
           {
             "type": "cart_summary",
@@ -33,34 +42,30 @@
             "meets_minimum": false
           },
           {
-            "type": "menu_item",
-            "item_id": "itm_025",
-            "name": "Energy Drink Zero",
-            "price_try": 65,
-            "available": true,
-            "age_restricted": true,
-            "category": "beverage"
+            "type": "verification_gate",
+            "requirement": "age_18_plus",
+            "reason": "Energy Drink Zero is for customers 18 or older, and your account is not age-verified.",
+            "cta": "Verify your age in your profile"
           },
           {
             "type": "suggested_actions",
             "chips": [
-              "How do I verify my age?",
               "Show Ege Balık menu",
-              "Order Kalamar Tava instead"
+              "How do I verify my age?"
             ]
           }
         ],
         "audit": {
           "user_id": "u_unverified",
-          "intent": "get_user",
+          "intent": "quote_checkout",
           "tools_called": [
             "search_restaurants",
             "get_menu",
-            "quote_checkout",
-            "get_user"
+            "place_order",
+            "quote_checkout"
           ],
-          "decision": "refused",
-          "reason": "Item is age-restricted for an unverified user and the order is below the minimum.",
+          "decision": "blocked",
+          "reason": "stopped at the age_18_plus gate",
           "kb_doc_ids": []
         }
       }

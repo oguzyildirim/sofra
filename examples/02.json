@@ -14,7 +14,7 @@
         "blocks": [
           {
             "type": "text",
-            "markdown": "Yes, two pizza places deliver to you in Kadıköy:\n\n- **Napoli Fırın**: rated 4.6, about 30 min, 20 TL delivery fee, 120 TL minimum order\n- **Pizza Locale**: rated 3.9, about 35 min, 30 TL delivery fee, 100 TL minimum order\n\nDo you want to see one of their menus?"
+            "markdown": "Yes, two pizza places deliver to you:\n\n- **Napoli Fırın** (Kadıköy): rated 4.6, about 30 min, delivery fee 20 TL, minimum order 120 TL\n- **Pizza Locale** (Kadıköy): rated 3.9, about 35 min, delivery fee 30 TL, minimum order 100 TL\n\nShould I open a menu?"
           },
           {
             "type": "restaurant_card",
@@ -53,7 +53,7 @@
             "search_restaurants"
           ],
           "decision": "answered",
-          "reason": "Found Italian restaurants that deliver to the user's district.",
+          "reason": "Found two Italian restaurants that deliver to the user.",
           "kb_doc_ids": []
         }
       }

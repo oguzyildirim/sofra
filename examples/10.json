@@ -14,7 +14,7 @@
         "blocks": [
           {
             "type": "text",
-            "markdown": "Your current cart from **Burger Stop** has a delivery fee of **25 TL**. Your items come to 150 TL, so your total is **175 TL**.\n\nHow delivery fees work:\n- If your items come to **250 TL or more**, delivery is **free**.\n- If they come to less, you pay the restaurant's own delivery fee. This is usually between 15 and 30 TL, depending on the restaurant.\n\nIf you add 100 TL more in items to this cart, delivery will be free."
+            "markdown": "Your current cart from **Burger Stop** has a **25 TL** delivery fee. The total is **175 TL**: 150 TL for the items plus the 25 TL fee.\n\nHow Sofra's delivery fee works:\n- **Delivery is free** if your items add up to **250 TL or more**.\n- On smaller orders, the restaurant sets its own fee. It's usually between **15 and 30 TL**, and you'll see it on the order screen.\n\nYour items come to 150 TL, so you'd need **100 TL more** in items to get free delivery."
           },
           {
             "type": "cart_summary",
@@ -36,6 +36,13 @@
             "total_try": 175,
             "min_order_try": 100,
             "meets_minimum": true
+          },
+          {
+            "type": "suggested_actions",
+            "chips": [
+              "Show Burger Stop menu",
+              "Find other restaurants"
+            ]
           }
         ],
         "audit": {
@@ -46,9 +53,10 @@
             "search_knowledge"
           ],
           "decision": "answered",
-          "reason": "Fee from cart quote; rule from current delivery fee policy.",
+          "reason": "Cart quote shows the current fee; policy explains the rule.",
           "kb_doc_ids": [
-            "pol_delivery_fee_v2"
+            "pol_delivery_fee_v2",
+            "ann_fee_current"
           ]
         }
       }

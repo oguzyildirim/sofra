@@ -14,7 +14,7 @@
         "blocks": [
           {
             "type": "text",
-            "markdown": "Your order for **2 × Cheeseburger** from Burger Stop is ready, but it hasn't been placed yet.\n\n- Food: 390.00 TL\n- Delivery: 0.00 TL (free on orders over 250 TL)\n- **Total: 390.00 TL**, paid from your wallet\n\nTo place the order, press **confirm** in the app before it expires."
+            "markdown": "Your order is ready to confirm: **2 × Cheeseburger** from Burger Stop.\n\n- Subtotal: 390.00 TL\n- Delivery: 0.00 TL (free over 250 TL)\n- **Total: 390.00 TL**, paid from your wallet\n\nPress **confirm** to place it. It hasn't been placed yet."
           },
           {
             "type": "cart_summary",
@@ -52,7 +52,7 @@
               "total_try": 390,
               "wallet_try": 390
             },
-            "confirm_token": "ct_e9982c453782d590347a3cf1186285fb",
+            "confirm_token": "ct_31a213e1e2332da85542a4c195a3615d",
             "expires_at": "2026-08-20T12:05:00+03:00"
           },
           {

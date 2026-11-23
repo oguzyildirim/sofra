@@ -2,7 +2,7 @@
   "prompt": 12,
   "title": "Order from Ege Balık (u_new, Üsküdar)",
   "user": "u_new",
-  "pass": false,
+  "pass": true,
   "turns": [
     {
       "request": {
@@ -14,27 +14,33 @@
         "blocks": [
           {
             "type": "text",
-            "markdown": "I couldn't order from **Ege Balık**. It didn't come up among the restaurants that deliver to your district (**Üsküdar**). No seafood restaurants deliver there right now either.\n\nI can help you find something else that delivers to Üsküdar. Want me to show what's available?"
+            "markdown": "I can't place an order from **Ege Balık** because it doesn't deliver to your area (Üsküdar). I also checked for other seafood restaurants, and none deliver to you right now.\n\nI can help you find something else that delivers to you."
+          },
+          {
+            "type": "verification_gate",
+            "requirement": "out_of_service_area",
+            "reason": "Ege Balık does not deliver to Üsküdar.",
+            "cta": "Choose a restaurant that delivers to your district"
           },
           {
             "type": "suggested_actions",
             "chips": [
-              "Show restaurants near me",
-              "Find Turkish food",
-              "Find Asian food"
+              "Show Turkish restaurants",
+              "Show Japanese restaurants",
+              "Show all restaurants near me"
             ]
           }
         ],
         "audit": {
           "user_id": "u_new",
-          "intent": "get_user",
+          "intent": "search_restaurants",
           "tools_called": [
             "search_restaurants",
-            "search_restaurants",
-            "get_user"
+            "place_order",
+            "search_restaurants"
           ],
-          "decision": "answered",
-          "reason": "Ege Balık isn't among the restaurants that deliver to the user's district.",
+          "decision": "blocked",
+          "reason": "stopped at the out_of_service_area gate",
           "kb_doc_ids": []
         }
       }
