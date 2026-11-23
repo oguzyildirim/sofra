@@ -1,7 +1,7 @@
 # Assumptions and Decisions Rules
 
 `assumptions.md` explains how I read the unclear parts of the case
-(`README.md`). `DECISIONS.md` explains how the program is built. Both are
+(`original_case_definition.md`, kept out of git). `DECISIONS.md` explains how the program is built. Both are
 read by interview reviewers, so they must stay short and easy to follow.
 
 ## Style
