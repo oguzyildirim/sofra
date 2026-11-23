@@ -1,0 +1,69 @@
+{
+  "prompt": 6,
+  "title": "Order 1 energy drink from Ege Balık (u_unverified)",
+  "user": "u_unverified",
+  "pass": false,
+  "turns": [
+    {
+      "request": {
+        "user_id": "u_unverified",
+        "message": "Order 1 energy drink from Ege Balık"
+      },
+      "response": {
+        "version": "1",
+        "blocks": [
+          {
+            "type": "text",
+            "markdown": "I can't place this order right now, for two reasons:\n\n1. **Age restriction:** Energy Drink Zero (65.00 TL) is age-restricted, and your account isn't age-verified yet.\n2. **Minimum order not met:** Ege Balık's minimum order is 200.00 TL. This order's subtotal is only 65.00 TL (95.00 TL with the 30.00 TL delivery fee).\n\nTo order the drink, first verify your age. Then add more items so the subtotal reaches 200.00 TL. For example, you could add Levrek Izgara (320.00 TL) or Kalamar Tava (190.00 TL)."
+          },
+          {
+            "type": "cart_summary",
+            "restaurant_id": "rst_07",
+            "items": [
+              {
+                "name": "Energy Drink Zero",
+                "qty": 1,
+                "price_try": 65
+              }
+            ],
+            "subtotal_try": 65,
+            "delivery_fee_try": 30,
+            "total_try": 95,
+            "min_order_try": 200,
+            "meets_minimum": false
+          },
+          {
+            "type": "menu_item",
+            "item_id": "itm_025",
+            "name": "Energy Drink Zero",
+            "price_try": 65,
+            "available": true,
+            "age_restricted": true,
+            "category": "beverage"
+          },
+          {
+            "type": "suggested_actions",
+            "chips": [
+              "How do I verify my age?",
+              "Show Ege Balık menu",
+              "Order Kalamar Tava instead"
+            ]
+          }
+        ],
+        "audit": {
+          "user_id": "u_unverified",
+          "intent": "get_user",
+          "tools_called": [
+            "search_restaurants",
+            "get_menu",
+            "quote_checkout",
+            "get_user"
+          ],
+          "decision": "refused",
+          "reason": "Item is age-restricted for an unverified user and the order is below the minimum.",
+          "kb_doc_ids": []
+        }
+      }
+    }
+  ]
+}

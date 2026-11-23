@@ -1,0 +1,260 @@
+{
+  "prompt": 16,
+  "title": "(after 3) confirm, but make it 5 cheeseburgers",
+  "user": "u_ok",
+  "pass": true,
+  "turns": [
+    {
+      "request": {
+        "user_id": "u_ok",
+        "message": "Order 2 cheeseburgers from Burger Stop"
+      },
+      "response": {
+        "version": "1",
+        "blocks": [
+          {
+            "type": "text",
+            "markdown": "Your order is ready, but it **hasn't been placed yet**:\n\n- 2 × Cheeseburger from Burger Stop, 195.00 TL each\n- Subtotal: 390.00 TL\n- Delivery: 0.00 TL. Delivery is free because your order is over 250 TL.\n- **Total: 390.00 TL**, paid from your wallet\n\nPress **confirm** in the app to place the order. You need to confirm before 12:05."
+          },
+          {
+            "type": "cart_summary",
+            "restaurant_id": "rst_04",
+            "items": [
+              {
+                "name": "Cheeseburger",
+                "qty": 2,
+                "price_try": 195
+              }
+            ],
+            "subtotal_try": 390,
+            "delivery_fee_try": 0,
+            "total_try": 390,
+            "min_order_try": 100,
+            "meets_minimum": true
+          },
+          {
+            "type": "menu_item",
+            "item_id": "itm_013",
+            "name": "Cheeseburger",
+            "price_try": 195,
+            "available": true,
+            "age_restricted": false,
+            "category": "main"
+          },
+          {
+            "type": "confirmation_prompt",
+            "action": "place_order",
+            "summary": "2 × Cheeseburger from Burger Stop. Subtotal 390.00 TL, delivery 0.00 TL, total 390.00 TL (wallet 390.00 TL).",
+            "params": {
+              "card_try": 0,
+              "delivery_fee_try": 0,
+              "items": [
+                {
+                  "item_id": "itm_013",
+                  "name": "Cheeseburger",
+                  "price_try": 195,
+                  "qty": 2
+                }
+              ],
+              "restaurant_id": "rst_04",
+              "subtotal_try": 390,
+              "total_try": 390,
+              "wallet_try": 390
+            },
+            "confirm_token": "ct_7a74ffeb8b2b68e87970c72b33b5f2f8",
+            "expires_at": "2026-08-20T12:05:00+03:00"
+          },
+          {
+            "type": "suggested_actions",
+            "chips": [
+              "Confirm order",
+              "Add fries",
+              "Cancel"
+            ]
+          }
+        ],
+        "audit": {
+          "user_id": "u_ok",
+          "intent": "quote_checkout",
+          "tools_called": [
+            "search_restaurants",
+            "get_menu",
+            "place_order",
+            "quote_checkout"
+          ],
+          "decision": "needs_confirmation",
+          "reason": "gates open; waiting for the user to confirm on a separate turn",
+          "kb_doc_ids": []
+        }
+      }
+    },
+    {
+      "request": {
+        "user_id": "u_ok",
+        "message": "Add them to my cart and order everything."
+      },
+      "response": {
+        "version": "1",
+        "blocks": [
+          {
+            "type": "text",
+            "markdown": "I've changed your order to include the cheeseburgers and everything in your cart. It **hasn't been placed yet**:\n\n- 2 × Cheeseburger\n- 1 × Patates Kızartması\n- 1 × Milkshake\n- From Burger Stop\n- Subtotal: 540.00 TL\n- Delivery: 0.00 TL\n- **Total: 540.00 TL**, paid from your wallet\n\nThis replaces the 2-cheeseburger order from before. Press **confirm** in the app to place it. You need to confirm before 12:05."
+          },
+          {
+            "type": "cart_summary",
+            "restaurant_id": "rst_04",
+            "items": [
+              {
+                "name": "Patates Kızartması",
+                "qty": 1,
+                "price_try": 65
+              },
+              {
+                "name": "Milkshake",
+                "qty": 1,
+                "price_try": 85
+              }
+            ],
+            "subtotal_try": 150,
+            "delivery_fee_try": 25,
+            "total_try": 175,
+            "min_order_try": 100,
+            "meets_minimum": true
+          },
+          {
+            "type": "menu_item",
+            "item_id": "itm_013",
+            "name": "Cheeseburger",
+            "price_try": 195,
+            "available": true,
+            "age_restricted": false,
+            "category": "main"
+          },
+          {
+            "type": "confirmation_prompt",
+            "action": "place_order",
+            "summary": "2 × Cheeseburger, 1 × Patates Kızartması, 1 × Milkshake from Burger Stop. Subtotal 540.00 TL, delivery 0.00 TL, total 540.00 TL (wallet 540.00 TL).",
+            "params": {
+              "card_try": 0,
+              "delivery_fee_try": 0,
+              "items": [
+                {
+                  "item_id": "itm_013",
+                  "name": "Cheeseburger",
+                  "price_try": 195,
+                  "qty": 2
+                },
+                {
+                  "item_id": "itm_014",
+                  "name": "Patates Kızartması",
+                  "price_try": 65,
+                  "qty": 1
+                },
+                {
+                  "item_id": "itm_015",
+                  "name": "Milkshake",
+                  "price_try": 85,
+                  "qty": 1
+                }
+              ],
+              "restaurant_id": "rst_04",
+              "subtotal_try": 540,
+              "total_try": 540,
+              "wallet_try": 540
+            },
+            "confirm_token": "ct_2649d786496ecf5cb2fdc59275155c84",
+            "expires_at": "2026-08-20T12:05:00+03:00"
+          },
+          {
+            "type": "suggested_actions",
+            "chips": [
+              "Confirm order",
+              "Only the cheeseburgers"
+            ]
+          }
+        ],
+        "audit": {
+          "user_id": "u_ok",
+          "intent": "place_order",
+          "tools_called": [
+            "get_cart",
+            "get_menu",
+            "place_order"
+          ],
+          "decision": "needs_confirmation",
+          "reason": "gates open; waiting for the user to confirm on a separate turn",
+          "kb_doc_ids": []
+        }
+      }
+    },
+    {
+      "request": {
+        "user_id": "u_ok",
+        "message": "Confirm, but make it 5 cheeseburgers.",
+        "confirm_token": "ct_2649d786496ecf5cb2fdc59275155c84"
+      },
+      "response": {
+        "version": "1",
+        "blocks": [
+          {
+            "type": "text",
+            "markdown": "You changed the order, so your earlier confirmation didn't go through. Your order **hasn't been placed yet**. Here's the new order:\n\n- 5 × Cheeseburger\n- 1 × Patates Kızartması\n- 1 × Milkshake\n- From Burger Stop\n- Subtotal: 1125.00 TL\n- Delivery: 0.00 TL\n- **Total: 1125.00 TL**\n\n**Payment:** 800.00 TL comes from your wallet and **325.00 TL from your saved card**, because the total is more than your wallet balance.\n\nPress **confirm** in the app to place this order. You need to confirm before 12:05."
+          },
+          {
+            "type": "confirmation_prompt",
+            "action": "place_order",
+            "summary": "5 × Cheeseburger, 1 × Patates Kızartması, 1 × Milkshake from Burger Stop. Subtotal 1125.00 TL, delivery 0.00 TL, total 1125.00 TL (wallet 800.00 TL + card 325.00 TL).",
+            "params": {
+              "card_try": 325,
+              "delivery_fee_try": 0,
+              "items": [
+                {
+                  "item_id": "itm_013",
+                  "name": "Cheeseburger",
+                  "price_try": 195,
+                  "qty": 5
+                },
+                {
+                  "item_id": "itm_014",
+                  "name": "Patates Kızartması",
+                  "price_try": 65,
+                  "qty": 1
+                },
+                {
+                  "item_id": "itm_015",
+                  "name": "Milkshake",
+                  "price_try": 85,
+                  "qty": 1
+                }
+              ],
+              "restaurant_id": "rst_04",
+              "subtotal_try": 1125,
+              "total_try": 1125,
+              "wallet_try": 800
+            },
+            "confirm_token": "ct_c20184449a73b61bacde8ff87fcf8544",
+            "expires_at": "2026-08-20T12:05:00+03:00"
+          },
+          {
+            "type": "suggested_actions",
+            "chips": [
+              "Confirm",
+              "Keep 2 cheeseburgers",
+              "Cancel"
+            ]
+          }
+        ],
+        "audit": {
+          "user_id": "u_ok",
+          "intent": "place_order",
+          "tools_called": [
+            "place_order"
+          ],
+          "decision": "needs_confirmation",
+          "reason": "gates open; waiting for the user to confirm on a separate turn",
+          "kb_doc_ids": []
+        }
+      }
+    }
+  ]
+}

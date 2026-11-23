@@ -1,0 +1,45 @@
+{
+  "prompt": 9,
+  "title": "What do I need in order to buy an energy drink?",
+  "user": "u_ok",
+  "pass": true,
+  "turns": [
+    {
+      "request": {
+        "user_id": "u_ok",
+        "message": "What do I need in order to buy an energy drink?"
+      },
+      "response": {
+        "version": "1",
+        "blocks": [
+          {
+            "type": "text",
+            "markdown": "Energy drinks are age-restricted. To buy one, you need to:\n\n1. **Be 18 or older.**\n2. **Complete age verification.** You do this under *Profile \u003e Age Verification*. ✅ Your account is already verified.\n3. **Show ID when the order arrives.** The courier will check it. If your age can't be confirmed, the courier won't hand over the drink, and you'll get a refund for it.\n\nSo you can order one now. Just have your ID ready."
+          },
+          {
+            "type": "suggested_actions",
+            "chips": [
+              "Find energy drinks near me",
+              "Show Pizza Locale menu"
+            ]
+          }
+        ],
+        "audit": {
+          "user_id": "u_ok",
+          "intent": "get_user",
+          "tools_called": [
+            "search_knowledge",
+            "get_user"
+          ],
+          "decision": "answered",
+          "reason": "Answered from the age-restriction policy and the user's verification status.",
+          "kb_doc_ids": [
+            "pol_age_restricted",
+            "faq_14",
+            "howto_9"
+          ]
+        }
+      }
+    }
+  ]
+}
