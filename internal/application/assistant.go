@@ -133,6 +133,9 @@ type turn struct {
 	// sentBack is true once respond was returned to the model because a
 	// required command had not run.
 	sentBack bool
+	// plainSentBack is true once the model ended with plain text and was
+	// asked to call respond.
+	plainSentBack bool
 }
 
 func newTurn(userID string) *turn {
@@ -237,7 +240,17 @@ func (a *Assistant) handle(ctx context.Context, req Request, t *turn) (uispec.Re
 			if text == "" {
 				return a.fallback(t, "empty_answer", "The assistant gave no answer. Nothing was done."), nil
 			}
-			return a.finish(t, a.build(t, respondInput{Markdown: text, Decision: uispec.Answered, Reason: "model answered without respond"})), nil
+			// Plain text skips respond's checks (size limits, decision,
+			// the send-back for actions), so it is never shown. The model
+			// gets one more chance to call respond.
+			if t.plainSentBack {
+				return a.fallback(t, "no_respond", "The assistant did not finish its answer. Nothing was done."), nil
+			}
+			t.plainSentBack = true
+			msgs = append(msgs,
+				Message{Role: RoleAssistant, Text: mt.Text, Raw: mt.Raw},
+				Message{Role: RoleSystem, Text: "End the turn by calling the respond tool. Plain text is not shown to the user."})
+			continue
 		}
 		msgs = append(msgs, Message{Role: RoleAssistant, Text: mt.Text, ToolCalls: mt.ToolCalls, Raw: mt.Raw})
 		results, final := a.runCalls(ctx, t, mt.ToolCalls)
@@ -335,9 +348,16 @@ func (t *turn) mustRunFirst(in respondInput) string {
 func (a *Assistant) build(t *turn, in respondInput) uispec.Response {
 	blocks := []uispec.Block{uispec.NewText(in.Markdown)}
 	for _, ref := range in.Show {
-		if b, ok := t.blocks[ref]; ok {
-			blocks = append(blocks, b)
+		b, ok := t.blocks[ref]
+		if !ok {
+			continue
 		}
+		if _, isOrder := b.(uispec.OrderSummary); isOrder && t.confirmToken != "" && !t.tokenSpent {
+			// The confirmation did not run: an order card here would read
+			// as a new transaction (the case's behavioural check 2).
+			continue
+		}
+		blocks = append(blocks, b)
 	}
 	switch {
 	case t.outcome != nil:

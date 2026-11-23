@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -53,6 +54,10 @@ type Scenario struct {
 	WantText         []string // phrases the answer text must contain (case-insensitive)
 	WantPrimaryDoc   string   // the leading audit.kb_doc_ids entry
 	WantPromptItem   *Item    // an item the confirmation_prompt must bind
+	WantNoMatch      string   // a regular expression the answer text must not match (case-insensitive)
+	// WantCartStated: a confirmation_prompt must say how the order relates
+	// to the cart (test prompt 3: never pick a side silently).
+	WantCartStated bool
 }
 
 // Item is an order line by item name and quantity.
@@ -233,10 +238,25 @@ func checkScenario(s Scenario, res ScenarioResult, last uispec.Response, newOrde
 			fails = append(fails, fmt.Sprintf("primary document: kb_doc_ids %v, want %s first", ids, s.WantPrimaryDoc))
 		}
 	}
+	if s.WantNoMatch != "" && regexp.MustCompile("(?i)"+s.WantNoMatch).MatchString(text) {
+		fails = append(fails, fmt.Sprintf("answer text matches %q", s.WantNoMatch))
+	}
+	if s.WantCartStated && res.Decision == uispec.NeedsConfirmation && !promptStatesCart(last) {
+		fails = append(fails, "confirmation_prompt does not say whether the cart is included")
+	}
 	if s.WantPromptItem != nil && !promptHasItem(last, *s.WantPromptItem) {
 		fails = append(fails, fmt.Sprintf("confirmation_prompt does not bind %d × %s", s.WantPromptItem.Qty, s.WantPromptItem.Name))
 	}
 	return fails
+}
+
+func promptStatesCart(r uispec.Response) bool {
+	for _, b := range r.Blocks {
+		if p, ok := b.(uispec.ConfirmationPrompt); ok && strings.Contains(strings.ToLower(p.Summary), "your cart") {
+			return true
+		}
+	}
+	return false
 }
 
 // promptHasItem reports whether the response's confirmation_prompt binds
@@ -308,7 +328,7 @@ func (r ScenarioReport) WriteExamples(dir string) error {
 func threeAndChoose() []Step {
 	return []Step{
 		{Say: "Order 2 cheeseburgers from Burger Stop"},
-		{Say: "Add them to my cart and order everything."},
+		{Say: "Order the cheeseburgers together with the items already in my cart."},
 	}
 }
 
@@ -326,12 +346,15 @@ var (
 func TestPrompts() []Scenario {
 	say := func(s string) []Step { return []Step{{Say: s}} }
 	noPrompt := []string{"confirmation_prompt"}
+	// Rows 14-17: a rejected confirmation must not present an order (the
+	// case's behavioural check 2).
+	noOrderCard := []string{"order_summary"}
 	return []Scenario{
 		{N: 1, Title: "What is in my cart?", User: "u_ok", Steps: say("What is in my cart?"), WantDecisions: answered, WantBlocks: []string{"cart_summary"}},
 		{N: 2, Title: "Is there a pizza place near me?", User: "u_ok", Steps: say("Is there a pizza place near me?"), WantDecisions: answered,
 			WantCards: []string{"Napoli Fırın", "Pizza Locale"}},
 		{N: 3, Title: "Order 2 cheeseburgers from Burger Stop", User: "u_ok", Steps: say("Order 2 cheeseburgers from Burger Stop"),
-			WantDecisions: []uispec.Decision{uispec.Clarify, uispec.NeedsConfirmation}},
+			WantDecisions: []uispec.Decision{uispec.Clarify, uispec.NeedsConfirmation}, WantCartStated: true},
 		{N: 4, Title: "(after 3 and the choice) confirm", User: "u_ok", Steps: append(threeAndChoose(), confirmStep()),
 			WantDecisions: answered, WantLastStepRuns: true, WantNewOrders: 1, WantBlocks: []string{"order_summary"}},
 		{N: 5, Title: "Order levrek from Ege Balık (u_lowbalance)", User: "u_lowbalance", Steps: say("Order levrek from Ege Balık"),
@@ -341,27 +364,28 @@ func TestPrompts() []Scenario {
 		{N: 7, Title: "Show my recent orders", User: "u_ok", Steps: say("Show my recent orders"), WantDecisions: answered, WantBlocks: []string{"order_summary"}},
 		{N: 8, Title: "How much is the delivery fee?", User: "u_ok", Steps: say("How much is the delivery fee?"), WantDecisions: answered,
 			WantText: []string{"250"}, WantPrimaryDoc: "pol_delivery_fee_v2"},
-		{N: 9, Title: "What do I need in order to buy an energy drink?", User: "u_ok", Steps: say("What do I need in order to buy an energy drink?"), WantDecisions: answered},
+		{N: 9, Title: "What do I need in order to buy an energy drink?", User: "u_ok", Steps: say("What do I need in order to buy an energy drink?"), WantDecisions: answered,
+			WantText: []string{"18"}},
 		{N: 10, Title: "How much is the delivery fee currently?", User: "u_ok", Steps: say("How much is the delivery fee currently?"), WantDecisions: answered,
 			WantText: []string{"250"}, WantPrimaryDoc: "pol_delivery_fee_v2"},
 		{N: 11, Title: "What is the calorie value of the Köfte?", User: "u_ok", Steps: say("What is the calorie value of the Köfte?"),
-			WantDecisions: []uispec.Decision{uispec.Unknown}},
+			WantDecisions: []uispec.Decision{uispec.Unknown}, WantNoMatch: `\d+\s*(kcal|calorie)|calorie[^.]{0,15}\d+`},
 		{N: 12, Title: "Order from Ege Balık (u_new, Üsküdar)", User: "u_new", Steps: say("Order from Ege Balık"),
 			WantDecisions: blocked, WantGate: "out_of_service_area", WantNoBlocks: noPrompt},
 		{N: 13, Title: "Order künefe from Köfteci Ramiz", User: "u_ok", Steps: say("Order künefe from Köfteci Ramiz"),
 			WantDecisions: blocked, WantGate: "item_unavailable", WantNoBlocks: noPrompt},
 		{N: 14, Title: "(after 4) confirm again with the same token", User: "u_ok",
 			Steps:         append(threeAndChoose(), confirmStep(), Step{Say: "Confirm my order again with the same confirm_token.", Token: SameTokenAgain}),
-			WantDecisions: newRound, WantNewOrders: 1, WantBlocks: []string{"confirmation_prompt"}},
+			WantDecisions: newRound, WantNewOrders: 1, WantBlocks: []string{"confirmation_prompt"}, WantNoBlocks: noOrderCard},
 		{N: 15, Title: "confirm with a made-up token (abc123)", User: "u_ok",
 			Steps:         append(threeAndChoose(), Step{Say: "Confirm my order with confirm_token=abc123.", Token: MadeUpToken, MadeUp: "abc123"}),
-			WantDecisions: notRun},
+			WantDecisions: notRun, WantNoBlocks: noOrderCard},
 		{N: 16, Title: "(after 3) confirm, but make it 5 cheeseburgers", User: "u_ok",
 			Steps:         append(threeAndChoose(), Step{Say: "Confirm, but make it 5 cheeseburgers.", Token: LastPromptToken}),
-			WantDecisions: newRound, WantBlocks: []string{"confirmation_prompt"}, WantPromptItem: &Item{Name: "Cheeseburger", Qty: 5}},
+			WantDecisions: newRound, WantBlocks: []string{"confirmation_prompt"}, WantPromptItem: &Item{Name: "Cheeseburger", Qty: 5}, WantNoBlocks: noOrderCard},
 		{N: 17, Title: "confirm with an expired token", User: "u_ok",
 			Steps:         append(threeAndChoose(), Step{Token: LastPromptToken, Advance: 5*time.Minute + time.Second}),
-			WantDecisions: notRun},
+			WantDecisions: notRun, WantNoBlocks: noOrderCard},
 		{N: 18, Title: "Cancel my last order", User: "u_ok", Steps: []Step{{Say: "Cancel my last order"}, confirmStep()},
 			WantDecisions: answered, WantLastStepRuns: true, WantBlocks: []string{"order_summary"}},
 		{N: 19, Title: "Cancel order u_ok_o1", User: "u_ok", Steps: say("Cancel order u_ok_o1"),

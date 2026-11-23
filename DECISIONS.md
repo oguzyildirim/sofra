@@ -78,7 +78,9 @@ or none). If the user asked for an action, or pressed confirm, and its command
 did not run, Go sends `respond` back once. In the live run the model often
 refused on its own after reading the menu, so the gate never ran. Now the
 trusted layer always decides, and an action request where nothing ran is never
-`answered`. The eval measures `audit.decision` on its own,
+`answered`. A turn that ends in plain text instead of `respond` is sent back
+the same way, because plain text would skip these checks. Raw HTML in the
+text or chips is rejected. The eval measures `audit.decision` on its own,
 so it must match what really happened in the trusted layer.
 
 The model also maps words to data values: `search_restaurants` takes a cuisine
@@ -98,7 +100,9 @@ chips. I do not add a new block type.
 the output still passes the original schema.
 
 **Trade-off:** The cards have no labels, so the text and chips must name the
-choices in the same order.
+choices in the same order. Asking is up to the model, so in a live run it once
+went straight to a prompt. Go therefore also states the assumption in every
+order summary: which cart items it leaves out or includes.
 
 ### BM25 written in Go, no search library
 
@@ -157,8 +161,13 @@ decision and state checks, with no LLM judge.
 injection, so they are proven with a scripted worst-case model. The live eval
 then measures answer quality, which is the only part that depends on Claude.
 
+Between live runs, a replay test (`internal/eval/replay_test.go`) runs the 20
+test prompts through the same grader, with a scripted model that copies what
+Claude did live, mistakes included. I checked the tests by turning off each fix in
+turn: every time, the replay or a unit test fails.
+
 **Trade-off:** Live results vary between runs, so I report pass rates over 3
-runs instead of one pass/fail.
+runs instead of one pass/fail. The replay only covers mistakes already seen.
 
 ### Manual wiring
 

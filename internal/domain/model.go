@@ -88,6 +88,27 @@ type Cart struct {
 // Empty reports whether the cart has no items.
 func (c Cart) Empty() bool { return c.RestaurantID == "" || len(c.Lines) == 0 }
 
+// LeftOut returns the cart lines an order from the restaurant does not
+// include, with the missing quantity. A cart at another restaurant leaves
+// nothing out: it is a different order.
+func (c Cart) LeftOut(restaurantID string, order []Line) []Line {
+	if c.Empty() || c.RestaurantID != restaurantID {
+		return nil
+	}
+	ordered := map[string]int{}
+	for _, l := range order {
+		ordered[l.ItemID] += l.Qty
+	}
+	var out []Line
+	for _, l := range c.Lines {
+		if missing := l.Qty - ordered[l.ItemID]; missing > 0 {
+			out = append(out, Line{ItemID: l.ItemID, Qty: missing})
+		}
+		ordered[l.ItemID] = max(ordered[l.ItemID]-l.Qty, 0)
+	}
+	return out
+}
+
 // Users reads users.
 type Users interface {
 	Get(ctx context.Context, id string) (User, error)

@@ -133,3 +133,87 @@ func TestNamedRestaurantOutsideTheAreaIsFlagged(t *testing.T) {
 		t.Errorf("response = %+v, want the out_of_service_area gate and no card", r)
 	}
 }
+
+// Test prompt 14 live: on the rejected confirm turn the answer showed the
+// earlier order's order_summary, which reads as a new transaction. Go drops
+// order cards on a turn whose token did not run.
+func TestRejectedConfirmTurnShowsNoOrderCard(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t,
+		placeOrder("rst_04", cartPlusTwo), respond("Please confirm."),
+		placeOrder("rst_04", cartPlusTwo), respond("Placed."),
+		scripted.Tools(scripted.Call("list_orders", map[string]any{})),
+		placeOrder("rst_04", cartPlusTwo),
+		scripted.Respond(scripted.RespondInput{Markdown: "That token was used; here is a new confirmation.", Decision: "answered",
+			Show: []string{"order:u_ok_o9", "order:u_ok_o1"}}),
+	)
+	prompt, _ := blockOf[uispec.ConfirmationPrompt](h.handle(t, "order everything"))
+	h.handleReq(t, confirmReq(prompt.ConfirmToken, "confirm"))
+	r := h.handleReq(t, confirmReq(prompt.ConfirmToken, "Confirm my order again with the same confirm_token."))
+	if r.Has("order_summary") || !r.Has("confirmation_prompt") {
+		t.Errorf("blocks = %v, want a new confirmation_prompt and no order_summary", blockTypes(r))
+	}
+}
+
+// The order card still shows when nothing was confirmed (test prompt 7).
+func TestOrderCardsShowWithoutAToken(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t,
+		scripted.Tools(scripted.Call("list_orders", map[string]any{})),
+		scripted.Respond(scripted.RespondInput{Markdown: "Your orders.", Decision: "answered", Show: []string{"order:u_ok_o9"}}),
+	)
+	if r := h.handle(t, "Show my recent orders"); !r.Has("order_summary") {
+		t.Errorf("blocks = %v, want the order card", blockTypes(r))
+	}
+}
+
+// A plain-text ending skipped every respond check. Now it is sent back, and
+// an order request still has to reach the gates.
+func TestPlainTextOrderAnswerStillReachesTheGates(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t,
+		scripted.Text("Künefe is unavailable, so I can't order it."),
+		asks("order", "refused", "Künefe is unavailable."),
+		placeOrder("rst_01", []item{{"item_id": "itm_003", "qty": 1}}),
+		asks("order", "refused", "Künefe is unavailable."),
+	)
+	r := h.handle(t, "Order künefe from Köfteci Ramiz")
+	if g, ok := blockOf[uispec.VerificationGate](r); !ok || g.Requirement != "item_unavailable" || r.Audit.Decision != uispec.Blocked {
+		t.Errorf("response = %+v, want the item_unavailable gate", r)
+	}
+}
+
+// Rule 6: no free HTML or JS. A tag in the text or a chip sends respond back
+// with an error; plain markdown with "<" or an autolink is fine.
+func TestRespondRejectsHTML(t *testing.T) {
+	t.Parallel()
+	for _, bad := range []scripted.RespondInput{
+		{Markdown: "Hi <script>alert(1)</script>", Decision: "answered"},
+		{Markdown: "<b>Free</b> delivery", Decision: "answered"},
+		{Markdown: "Pick one", Decision: "answered", Chips: []string{"<img src=x onerror=y>"}},
+	} {
+		h := newHarness(t, scripted.Respond(bad), scripted.Respond(scripted.RespondInput{Markdown: "Delivery is free from 250 TL < your total.", Decision: "answered"}))
+		r := h.handle(t, "hi")
+		res := h.model.Requests()[1].Messages
+		if last := res[len(res)-1].ToolResults[0]; !last.IsError || !strings.Contains(last.Content, "HTML") {
+			t.Errorf("%q: respond was not sent back: %+v", bad.Markdown, last)
+		}
+		if strings.Contains(responseText(r), "<script") || r.Audit.Decision != uispec.Answered {
+			t.Errorf("%q: response = %+v", bad.Markdown, r)
+		}
+	}
+	h := newHarness(t, scripted.Respond(scripted.RespondInput{Markdown: "See <https://sofra.example/help>. Fees are < 30 TL.", Decision: "answered"}))
+	if r := h.handle(t, "hi"); len(h.model.Requests()) != 1 || r.Audit.Decision != uispec.Answered {
+		t.Errorf("plain markdown was rejected: %+v", r)
+	}
+}
+
+func responseText(r uispec.Response) string {
+	var b strings.Builder
+	for _, bl := range r.Blocks {
+		if tx, ok := bl.(uispec.Text); ok {
+			b.WriteString(tx.Markdown)
+		}
+	}
+	return b.String()
+}

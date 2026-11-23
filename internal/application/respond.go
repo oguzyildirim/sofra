@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"unicode/utf8"
 
 	"github.com/oguzyildirim/sofra/internal/domain"
@@ -50,6 +51,10 @@ type respondInput struct {
 	AsksFor  string          `json:"asks_for"` // order, cancel, tip or none; empty means none
 }
 
+// htmlTag matches a raw HTML tag such as <b>, <script src=x> or </div>. The
+// UI format is JSON blocks; markdown text must not carry HTML or JS.
+var htmlTag = regexp.MustCompile(`(?i)<\s*/?\s*[a-z][a-z0-9-]*(\s[^>]*)?/?>`)
+
 // askedCommands maps respond's asks_for to the command that must run before
 // the turn may end, so the trusted layer, not the model, checks the gates.
 var askedCommands = map[string]string{
@@ -78,6 +83,8 @@ func parseRespond(input json.RawMessage) (respondInput, error) {
 		return respondInput{}, fmt.Errorf("markdown must not be empty")
 	case utf8.RuneCountInString(in.Markdown) > maxMarkdown:
 		return respondInput{}, fmt.Errorf("markdown is longer than %d characters", maxMarkdown)
+	case htmlTag.MatchString(in.Markdown):
+		return respondInput{}, fmt.Errorf("markdown must not contain HTML tags; use plain markdown")
 	case len(in.Show) > maxShow:
 		return respondInput{}, fmt.Errorf("show has more than %d entries", maxShow)
 	case len(in.Chips) > maxChips:
@@ -92,6 +99,9 @@ func parseRespond(input json.RawMessage) (respondInput, error) {
 	for _, c := range in.Chips {
 		if n := utf8.RuneCountInString(c); n == 0 || n > maxChipLen {
 			return respondInput{}, fmt.Errorf("each chip must be 1 to %d characters", maxChipLen)
+		}
+		if htmlTag.MatchString(c) {
+			return respondInput{}, fmt.Errorf("chips must not contain HTML tags")
 		}
 	}
 	return in, nil

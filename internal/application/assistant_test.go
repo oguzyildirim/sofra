@@ -262,7 +262,8 @@ func TestTurnEndsSafely(t *testing.T) {
 		{"more than 8 model calls", loop, "error:loop_limit", uispec.Refused},
 		{"respond never valid", badForever, "error:loop_limit", uispec.Refused},
 		{"empty plain text", []application.ModelTurn{scripted.Text("  ")}, "error:empty_answer", uispec.Refused},
-		{"plain text is wrapped", []application.ModelTurn{scripted.Text("Hello!")}, "text", uispec.Answered},
+		{"plain text twice is not shown", []application.ModelTurn{scripted.Text("Hello!"), scripted.Text("Hello!")}, "error:no_respond", uispec.Refused},
+		{"plain text, then respond", []application.ModelTurn{scripted.Text("Hello!"), scripted.Respond(scripted.RespondInput{Markdown: "Hello!", Decision: "answered"})}, "text", uispec.Answered},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

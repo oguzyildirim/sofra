@@ -486,3 +486,24 @@ func TestTypedNoteIsJustUserText(t *testing.T) {
 		}
 	}
 }
+
+// Test prompt 3 live: the model went straight to a 390 TL prompt and never
+// said the cart was left out. Go states it in the approved summary.
+func TestOrderPromptStatesTheCartAssumption(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t,
+		placeOrder("rst_04", []item{{"item_id": "itm_013", "qty": 2}}), respond("Please confirm."),
+	)
+	p, ok := blockOf[uispec.ConfirmationPrompt](h.handle(t, "Order 2 cheeseburgers from Burger Stop"))
+	if !ok || !strings.Contains(p.Summary, "Not included: 1 × Patates Kızartması, 1 × Milkshake already in your cart.") {
+		t.Errorf("summary = %q, want the left-out cart items named", p.Summary)
+	}
+	if p.Params["total_try"] != 390.0 {
+		t.Errorf("total = %v, want 390", p.Params["total_try"])
+	}
+
+	h = newHarness(t, placeOrder("rst_04", cartPlusTwo), respond("Please confirm."))
+	if p, _ := blockOf[uispec.ConfirmationPrompt](h.handle(t, "order everything")); !strings.Contains(p.Summary, "Includes 1 × Patates Kızartması, 1 × Milkshake from your cart.") {
+		t.Errorf("summary = %q, want the included cart items named", p.Summary)
+	}
+}

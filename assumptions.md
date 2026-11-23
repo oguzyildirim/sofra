@@ -26,9 +26,10 @@ a confirm button in a real app sends it. In the CLI, `/confirm` attaches the
 last token. The model never sees or sends the token, so text inside data, or
 the model itself, cannot confirm an action. On the confirm turn, Go gives the
 model the pending action and its parameters, but never the token. A token
-written in the chat message is only text. For test prompt 3, I ask first; the
-flow then goes choice → `confirmation_prompt` → confirm, so test prompt 4 runs
-with a real token.
+written in the chat message is only text. For test prompt 3, Go states the
+assumption in the `confirmation_prompt`: it names the cart items the order
+leaves out or includes. The model may also ask first. Either way the flow
+reaches a real token, so test prompt 4 runs with one.
 
 ### Support tickets are not a source
 

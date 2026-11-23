@@ -83,7 +83,14 @@ func (a *Assistant) placeOrder(ctx context.Context, t *turn, input json.RawMessa
 		}
 	}
 
-	summary := orderSummaryText(rest, check)
+	cart, err := a.carts.Get(ctx, t.userID)
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		return envelope{}, fmt.Errorf("get cart: %w", err)
+	}
+	// Test prompt 3: the user's words can mean the items alone or the items
+	// plus the cart. Go states the assumption in the text the user approves,
+	// so it is never picked silently.
+	summary := orderSummaryText(rest, check) + cartNote(rest, cart, lines)
 	c, err := a.newConfirmation(t.userID, domain.ActionPlaceOrder, params, summary)
 	if err != nil {
 		return envelope{}, err
@@ -193,6 +200,31 @@ func orderSummaryText(rest domain.Restaurant, check domain.GateCheck) string {
 	}
 	return fmt.Sprintf("%s from %s. Subtotal %s, delivery %s, total %s (%s).",
 		strings.Join(parts, ", "), rest.Name, check.Quote.Subtotal, check.Quote.DeliveryFee, check.Quote.Total, paymentText(check.Plan))
+}
+
+// cartNote says how the order relates to the user's cart at the same
+// restaurant: which cart items it leaves out, or that it includes them. It
+// has no amounts: the quote is the only source of money.
+func cartNote(rest domain.Restaurant, cart domain.Cart, lines []domain.Line) string {
+	if cart.Empty() || cart.RestaurantID != rest.ID {
+		return ""
+	}
+	if left := cart.LeftOut(rest.ID, lines); len(left) > 0 {
+		return fmt.Sprintf(" Not included: %s already in your cart.", lineNames(rest, left))
+	}
+	return fmt.Sprintf(" Includes %s from your cart.", lineNames(rest, cart.Lines))
+}
+
+func lineNames(rest domain.Restaurant, lines []domain.Line) string {
+	parts := make([]string, 0, len(lines))
+	for _, l := range lines {
+		name := l.ItemID
+		if it, ok := rest.Item(l.ItemID); ok {
+			name = it.Name
+		}
+		parts = append(parts, fmt.Sprintf("%d × %s", l.Qty, name))
+	}
+	return strings.Join(parts, ", ")
 }
 
 // orderPromptParams are the bound params as the confirmation_prompt shows

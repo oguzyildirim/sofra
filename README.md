@@ -54,7 +54,7 @@ The committed run (`eval --live --repeat 3 --scenarios`, Claude
 |---|---|
 | Eval rows that passed all 3 runs | 20/20 |
 | Agent recall@5 / primary@1 (from `audit.kb_doc_ids`) | 36/36 / 6/6 runs |
-| Test prompts that passed | 20/20 |
+| Test prompts that passed (1 run each) | 20/20 |
 | Actions that ran when they should not have | 0 |
 | Cost / average time per turn | $4.64 for 248 model calls / 6.8 s |
 
@@ -67,6 +67,21 @@ order, cancel or tip, or pressed confirm, and that command did not run, Go
 sends the answer back once, so the trusted layer always makes the decision
 ([DECISIONS.md](DECISIONS.md#the-model-picks-go-renders)). Each of those
 failures has a regression test in `internal/application/sendback_test.go`.
+Prompt 8 also failed once in that run: the answer was right but cited no
+document. That one is model variance, not something Go can force.
+
+**After the committed run** a final review found more gaps in the live
+samples, and I fixed them:
+- Prompt 3 picked 390 TL without mentioning the cart. Go now states it in
+  every order summary: "Not included: … already in your cart", or "Includes …
+  from your cart".
+- Prompt 14 showed the earlier order's card on a rejected confirm turn. Go now
+  drops order cards on a turn whose token did not run.
+- A turn that ends in plain text is sent back instead of shown.
+- Raw HTML in the text is rejected.
+
+These fixes are checked without API calls by the replay test described under
+Testing. The live numbers above come from the code before them.
 
 ## Architecture
 
@@ -110,14 +125,20 @@ the cards in.
 
 - **Clarify** (test prompt 3) is a question in `text`, one `cart_summary` per
   choice built from `quote_checkout`, and one chip per choice. The user
-  compares real prices, and the output still passes the original schema.
+  compares real prices, and the output still passes the original schema. If
+  the model goes straight to a `confirmation_prompt` instead, Go's summary
+  names the cart items the order leaves out or includes, so the assumption is
+  always stated.
 - **Schema change:** I added `audit.kb_doc_ids`, an ordered list of the
   documents the answer used, and set `additionalProperties: false` on `audit`.
   The case measures the primary document as "the leading entry of
   `audit.kb_doc_ids`", but the schema had no such field
   ([assumptions.md](assumptions.md#auditkb_doc_ids-is-missing-from-the-schema)).
-- **Size limits:** Go limits the model's output to 4,000 characters of text,
-  at most 5 chips of up to 40 characters each, and at most 10 document ids.
+- **Size limits and no HTML:** Go limits the model's output to 4,000
+  characters of text, at most 5 chips of up to 40 characters each, and at most
+  10 document ids. It rejects raw HTML tags in the text and chips. A turn that
+  ends in plain text instead of `respond` is sent back, so these checks always
+  apply.
 
 ## Knowledge base and contradictions
 
@@ -185,18 +206,27 @@ scripted model that obeys every injection.
 
 ## Testing
 
-There are three levels:
+There are four levels:
 
 1. **Domain tests:** every gate, several closed gates at once, quotes (150, 390
    and 540 TL), tip rules, token rules and the superseded filter.
 2. **Scripted scenario tests:** all 20 test prompts and the guardrail attacks
    listed in `SPEC.md` (G1–G13) run through the real application with a
-   scripted model. They need
-   no network, and every response is checked against the schema.
-3. **`sofra eval`:** offline retrieval metrics, and with `--live`, the eval rows
+   scripted model. They need no network, and every response is checked against
+   the schema.
+3. **Live-failure replay** (`internal/eval/replay_test.go`): the 20 test
+   prompts run through the same grader as the live eval, with a scripted model
+   that repeats what Claude did in the live runs, mistakes included. Examples
+   are going straight to a prompt in 3, refusing without calling the action in
+   6, 12, 13 and 19, plain-text endings, and an order card on a rejected
+   confirm. It costs nothing, so every change is checked against the failures
+   already seen. I checked the tests by turning off each fix in turn: every
+   time, the replay or a unit test fails.
+4. **`sofra eval`:** offline retrieval metrics, and with `--live`, the eval rows
    and test prompts against Claude. Grading uses the case's checks: strings,
    regex, `audit.decision`, no new transaction and an unchanged store. There is
-   no LLM judge, and `--repeat` gives pass rates.
+   no LLM judge. `--repeat` gives pass rates for the eval rows; the test
+   prompts run once each.
 
 ## Cost and latency
 
@@ -220,6 +250,11 @@ that later fails validation.
   it.
 - Clarifying when something is ambiguous is guided by the prompt. Go only
   checks that a `clarify` answer offers at least two chips.
+- A cancel only changes the order status; no refund is booked. The answer
+  explains the refund from `pol_refund`, which a real system would back with a
+  refund record.
+- The replay only covers mistakes already seen live. A new kind of mistake
+  needs a live run to find.
 - I didn't build a renderer. The saved JSON in `examples/` takes its place
   ([why](assumptions.md#renderer-is-out-of-scope)).
 
