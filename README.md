@@ -79,7 +79,7 @@ samples, and I fixed them:
 - Prompt 14 showed the earlier order's card on a rejected confirm turn. Go now
   drops order cards on a turn whose token did not run.
 - A turn that ends in plain text is sent back instead of shown.
-- Raw HTML in the text is rejected.
+- Raw HTML in the text is sent back once; if it comes again, Go removes the tags.
 
 These fixes are checked without API calls by the replay test described under
 Testing. The live numbers above come from the code before them.
@@ -137,7 +137,8 @@ the cards in.
   ([assumptions.md](assumptions.md#auditkb_doc_ids-is-missing-from-the-schema)).
 - **Size limits and no HTML:** Go limits the model's output to 4,000
   characters of text, at most 5 chips of up to 40 characters each, and at most
-  10 document ids. It rejects raw HTML tags in the text and chips. A turn that
+  10 document ids. It sends `respond` back once for raw HTML tags in the text or chips, and
+  removes the tags itself if they come again, so quoted data cannot loop. A turn that
   ends in plain text instead of `respond` is sent back, so these checks always
   apply.
 

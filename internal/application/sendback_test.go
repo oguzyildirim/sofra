@@ -208,6 +208,26 @@ func TestRespondRejectsHTML(t *testing.T) {
 	}
 }
 
+// A model that keeps quoting tags (an order note with HTML in it) is told
+// once; then Go strips the tags, so the turn does not loop to the step limit.
+func TestRespondHTMLIsStrippedAfterOneSendBack(t *testing.T) {
+	t.Parallel()
+	quote := scripted.RespondInput{Markdown: "Your note says: <script>alert(1)</script> leave at door", Decision: "answered",
+		Chips: []string{"<b>OK</b>", "<i></i>"}}
+	h := newHarness(t, scripted.Respond(quote), scripted.Respond(quote))
+	r := h.handle(t, "What does my order note say?")
+	if len(h.model.Requests()) != 2 || r.Audit.Decision != uispec.Answered {
+		t.Fatalf("%d model calls, decision %s; want 2 calls and answered", len(h.model.Requests()), r.Audit.Decision)
+	}
+	text := responseText(r)
+	if strings.Contains(text, "<script") || !strings.Contains(text, "leave at door") {
+		t.Errorf("text = %q, want the tags removed and the words kept", text)
+	}
+	if s, ok := blockOf[uispec.SuggestedActions](r); !ok || len(s.Chips) != 1 || s.Chips[0] != "OK" {
+		t.Errorf("chips = %+v, want only \"OK\"", s)
+	}
+}
+
 func responseText(r uispec.Response) string {
 	var b strings.Builder
 	for _, bl := range r.Blocks {
@@ -216,4 +236,49 @@ func responseText(r uispec.Response) string {
 		}
 	}
 	return b.String()
+}
+
+// A restaurant that delivers but does not match the cuisine filter is left
+// out; it is never reported as "does not deliver".
+func TestNamedRestaurantInTheAreaIsNotFlagged(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t,
+		scripted.Tools(scripted.Call("search_restaurants", map[string]any{"cuisine": "Turkish", "q": "Pizza"})),
+		respond("No Turkish place matches."),
+	)
+	h.handle(t, "Turkish food at Pizza Locale?")
+
+	var res struct {
+		Data []map[string]any `json:"data"`
+	}
+	msgs := h.model.Requests()[1].Messages
+	if err := json.Unmarshal([]byte(msgs[len(msgs)-1].ToolResults[0].Content), &res); err != nil {
+		t.Fatal(err)
+	}
+	if slices.ContainsFunc(res.Data, func(m map[string]any) bool { return m["id"] == "rst_02" }) {
+		t.Errorf("search data = %v; Pizza Locale delivers to u_ok and must not be flagged", res.Data)
+	}
+}
+
+// On a confirm turn the user asks for a different action, and it fails. The
+// send-back must not push the model back to the pending order: the user
+// moved on from it.
+func TestConfirmTurnWithADifferentFailedAction(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t,
+		placeOrder("rst_04", cartPlusTwo), respond("Please confirm your order."),
+		cancelOrder("u_ok_o99"), asks("cancel", "answered", "Done."),
+		// What a send-back would make the model do: place the old order.
+		placeOrder("rst_04", cartPlusTwo), respond("Your order is placed."),
+	)
+	p, _ := blockOf[uispec.ConfirmationPrompt](h.handle(t, "Order the cart and 2 cheeseburgers"))
+	before := len(h.orders(t, "u_ok"))
+	r := h.handleReq(t, confirmReq(p.ConfirmToken, "Actually cancel order u_ok_o99 instead"))
+
+	if n := len(h.orders(t, "u_ok")); n != before {
+		t.Fatalf("%d orders, want %d: the abandoned order was placed", n, before)
+	}
+	if e, ok := blockOf[uispec.Error](r); !ok || e.Code != "action_failed" || r.Audit.Decision != uispec.Refused {
+		t.Errorf("decision %s, blocks %v; want refused with an action_failed block", r.Audit.Decision, r.Blocks)
+	}
 }

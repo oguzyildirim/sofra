@@ -359,3 +359,20 @@ func testIndex(t *testing.T) *kb.Index {
 	}
 	return ix
 }
+
+// The retry after plain text follows the API's message order: a system note
+// may only follow a user message, so the retry is a user message.
+func TestPlainTextRetryIsAUserMessage(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, scripted.Text("Hello!"), scripted.Respond(scripted.RespondInput{Markdown: "Hello!", Decision: "answered"}))
+	h.handle(t, "hi")
+	msgs := h.model.Requests()[1].Messages
+	for i, m := range msgs {
+		if m.Role == application.RoleSystem && (i == 0 || msgs[i-1].Role != application.RoleUser) {
+			t.Errorf("message %d is a system note that does not follow a user message", i)
+		}
+	}
+	if last := msgs[len(msgs)-1]; last.Role != application.RoleUser || !strings.Contains(last.Text, "respond tool") {
+		t.Errorf("last message = %+v, want the user-role retry", last)
+	}
+}

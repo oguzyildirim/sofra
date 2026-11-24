@@ -79,7 +79,7 @@ func (a *Assistant) searchRestaurants(ctx context.Context, t *turn, input json.R
 		switch {
 		case r.DeliversTo(user.District) && matchesCuisine(r, in.Cuisine) && matchesText(r, in.Q):
 			found = append(found, r)
-		case matchesName(r, in.Q):
+		case !r.DeliversTo(user.District) && matchesName(r, in.Q):
 			// Named by the user but outside their area: the model needs the
 			// id so place_order can stop at the out_of_service_area gate. It
 			// gets no card and no show_ref.

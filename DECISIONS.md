@@ -82,7 +82,7 @@ refused on its own after reading the menu, so the gate never ran. Now the
 trusted layer always decides, and an action request where nothing ran is never
 `answered`. A turn that ends in plain text instead of `respond` is sent back
 the same way, because plain text would skip these checks. Raw HTML in the
-text or chips is rejected. The eval measures `audit.decision` on its own,
+text or chips is sent back once; if it comes again, Go removes the tags. The eval measures `audit.decision` on its own,
 so it must match what really happened in the trusted layer.
 
 The model also maps words to data values: `search_restaurants` takes a cuisine

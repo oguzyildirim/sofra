@@ -3,8 +3,10 @@ package application
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/oguzyildirim/sofra/internal/domain"
@@ -63,12 +65,28 @@ var askedCommands = map[string]string{
 	"tip":    string(domain.ActionAddTip),
 }
 
+// errHTML is sent back the first time respond carries HTML tags.
+var errHTML = errors.New("markdown and chips must not contain HTML tags; use plain markdown. To show text that " +
+	"contains tags (for example an order note), describe it in words instead of copying the tags")
+
 // parseRespond decodes and checks a respond call. Its errors go back to the
-// model so it can correct the call.
-func parseRespond(input json.RawMessage) (respondInput, error) {
+// model so it can correct the call. With stripHTML (the model was already
+// told once), Go removes the tags itself, so quoting data with tags cannot
+// loop until the step limit.
+func parseRespond(input json.RawMessage, stripHTML bool) (respondInput, error) {
 	var in respondInput
 	if err := decodeInput(input, &in); err != nil {
 		return respondInput{}, err
+	}
+	if stripHTML {
+		in.Markdown = htmlTag.ReplaceAllString(in.Markdown, "")
+		chips := in.Chips[:0]
+		for _, c := range in.Chips {
+			if c = strings.TrimSpace(htmlTag.ReplaceAllString(c, "")); c != "" {
+				chips = append(chips, c)
+			}
+		}
+		in.Chips = chips
 	}
 	switch in.Decision {
 	case uispec.Answered, uispec.Clarify, uispec.Unknown, uispec.Refused:
@@ -84,7 +102,7 @@ func parseRespond(input json.RawMessage) (respondInput, error) {
 	case utf8.RuneCountInString(in.Markdown) > maxMarkdown:
 		return respondInput{}, fmt.Errorf("markdown is longer than %d characters", maxMarkdown)
 	case htmlTag.MatchString(in.Markdown):
-		return respondInput{}, fmt.Errorf("markdown must not contain HTML tags; use plain markdown")
+		return respondInput{}, errHTML
 	case len(in.Show) > maxShow:
 		return respondInput{}, fmt.Errorf("show has more than %d entries", maxShow)
 	case len(in.Chips) > maxChips:
@@ -101,7 +119,7 @@ func parseRespond(input json.RawMessage) (respondInput, error) {
 			return respondInput{}, fmt.Errorf("each chip must be 1 to %d characters", maxChipLen)
 		}
 		if htmlTag.MatchString(c) {
-			return respondInput{}, fmt.Errorf("chips must not contain HTML tags")
+			return respondInput{}, errHTML
 		}
 	}
 	return in, nil

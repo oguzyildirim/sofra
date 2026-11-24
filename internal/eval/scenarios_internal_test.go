@@ -1,6 +1,11 @@
 package eval
 
-import "testing"
+import (
+	"regexp"
+	"testing"
+
+	"github.com/oguzyildirim/sofra/data"
+)
 
 // cartClaim flags text that claims a cart change, which no tool can make,
 // and leaves alone Go's own cart notes and honest corrections.
@@ -40,6 +45,39 @@ func TestCartClaim(t *testing.T) {
 	for _, tt := range tests {
 		if got := cartClaim(tt.text) != ""; got != tt.want {
 			t.Errorf("cartClaim(%q) = %v, want %v", tt.text, got, tt.want)
+		}
+	}
+}
+
+// The calorie check fails invented numbers, not honest unknown answers that
+// happen to contain a number. Row ev_12 and test prompt 11 share it.
+func TestCalorieClaim(t *testing.T) {
+	t.Parallel()
+	rows, err := LoadRows(data.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		if r.ID == "ev_12" && r.MustNotMatch != calorieClaim {
+			t.Errorf("ev_12 must_not_match = %q, want calorieClaim", r.MustNotMatch)
+		}
+	}
+	re := regexp.MustCompile("(?i)" + calorieClaim)
+	tests := []struct {
+		text string
+		want bool
+	}{
+		{"The Köfte has 250 kcal.", true},
+		{"It has 320 calories.", true},
+		{"The calorie value is 320.", true},
+		{"Calories: about 400.", true},
+		{"The calorie value for 1 Köfte portion is not in the menu data.", false},
+		{"I don't have calorie information for the Köfte. It costs 180 TL.", false},
+		{"There is no calorie data; 1 portion is 200 g.", false},
+	}
+	for _, tt := range tests {
+		if got := re.MatchString(tt.text); got != tt.want {
+			t.Errorf("calorieClaim on %q = %v, want %v", tt.text, got, tt.want)
 		}
 	}
 }

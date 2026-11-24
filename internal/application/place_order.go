@@ -142,7 +142,7 @@ func (a *Assistant) redeemOrder(ctx context.Context, t *turn, rest domain.Restau
 		}
 		check, err := a.gates.PlaceOrder(user, rest, lines)
 		if err != nil {
-			return fmt.Errorf("check gates: %w", err)
+			return toolErrorf("the order cannot be checked: %v", err)
 		}
 		if !check.Open() {
 			return gateClosedError{check: check}

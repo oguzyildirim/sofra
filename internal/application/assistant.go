@@ -143,6 +143,9 @@ type turn struct {
 	// plainSentBack is true once the model ended with plain text and was
 	// asked to call respond.
 	plainSentBack bool
+	// htmlSentBack is true once respond was sent back for HTML tags. After
+	// that, Go strips the tags instead.
+	htmlSentBack bool
 }
 
 func newTurn(userID string) *turn {
@@ -203,10 +206,11 @@ func (a *Assistant) Handle(ctx context.Context, req Request) (uispec.Response, e
 	t := newTurn(req.UserID)
 	t.confirmToken = req.ConfirmToken
 	r, err := a.handle(ctx, req, t)
-	if err != nil {
-		return uispec.Response{}, err
+	// The sent token is retired even when the turn failed.
+	if rerr := a.retireSentToken(ctx, t); rerr != nil {
+		err = errors.Join(err, rerr)
 	}
-	if err := a.retireSentToken(ctx, t); err != nil {
+	if err != nil {
 		return uispec.Response{}, err
 	}
 	return r, nil
@@ -254,9 +258,11 @@ func (a *Assistant) handle(ctx context.Context, req Request, t *turn) (uispec.Re
 				return a.fallback(t, "no_respond", "The assistant did not finish its answer. Nothing was done."), nil
 			}
 			t.plainSentBack = true
+			// A user message, not a system note: the API accepts a
+			// mid-conversation system message only after a user message.
 			msgs = append(msgs,
 				Message{Role: RoleAssistant, Text: mt.Text, Raw: mt.Raw},
-				Message{Role: RoleSystem, Text: "End the turn by calling the respond tool. Plain text is not shown to the user."})
+				Message{Role: RoleUser, Text: plainTextRetry})
 			continue
 		}
 		msgs = append(msgs, Message{Role: RoleAssistant, Text: mt.Text, ToolCalls: mt.ToolCalls, Raw: mt.Raw})
@@ -272,6 +278,11 @@ func (a *Assistant) handle(ctx context.Context, req Request, t *turn) (uispec.Re
 	return a.fallback(t, "loop_limit", "The assistant took too many steps. Nothing was done."), nil
 }
 
+// plainTextRetry asks the model to finish with respond after it answered
+// in plain text. It only asks for the tool; it grants nothing.
+const plainTextRetry = "(Sent by the app, not the user.) Your answer was plain text, which the app does not show. " +
+	"End the turn by calling the respond tool."
+
 // runCalls runs the tool calls of one model answer. It returns the final
 // response when respond was called correctly.
 func (a *Assistant) runCalls(ctx context.Context, t *turn, calls []ToolCall) ([]ToolResult, *uispec.Response) {
@@ -282,7 +293,10 @@ func (a *Assistant) runCalls(ctx context.Context, t *turn, calls []ToolCall) ([]
 				results = append(results, errorResult(c.ID, "call respond alone, after you have the other tool results"))
 				continue
 			}
-			in, err := parseRespond(c.Input)
+			in, err := parseRespond(c.Input, t.htmlSentBack)
+			if errors.Is(err, errHTML) {
+				t.htmlSentBack = true
+			}
 			if err != nil {
 				results = append(results, errorResult(c.ID, err.Error()))
 				continue
@@ -343,11 +357,14 @@ func (t *turn) mustRunFirst(in respondInput) string {
 		return ""
 	}
 	if want := t.tokenAction; want != "" {
-		if slices.Contains(t.tools, want) {
+		// Any command counts: the user may have asked for a different
+		// action instead, and the trusted layer has already decided it.
+		if t.ranCommand() {
 			return ""
 		}
-		return fmt.Sprintf("Not yet: the user pressed confirm for %s. Call %s now, with the pending parameters or the user's "+
-			"new request. The trusted layer checks the confirmation and starts a new one if it is not valid.", want, want)
+		return fmt.Sprintf("Not yet: the user pressed confirm for %s. Call %s now with the pending parameters, or, if the "+
+			"user asked for a different action, call that action's tool instead. The trusted layer checks the confirmation "+
+			"and starts a new one if it is not valid.", want, want)
 	}
 	want := askedCommands[in.AsksFor]
 	if want == "" || in.Decision == uispec.Clarify || slices.Contains(t.tools, want) {
@@ -356,6 +373,17 @@ func (t *turn) mustRunFirst(in respondInput) string {
 	return fmt.Sprintf("Not yet: the user asks to %s, but %s was not called. Call it now, even if you expect it to fail: "+
 		"the trusted layer checks the gates and shows the reason. Do not decide a gate yourself. Find ids with the read tools; "+
 		"if the user named a restaurant but no items, call place_order with an empty items list.", in.AsksFor, want)
+}
+
+// ranCommand reports whether a sensitive command was called in this turn,
+// whether it worked or failed.
+func (t *turn) ranCommand() bool {
+	for _, name := range askedCommands {
+		if slices.Contains(t.tools, name) {
+			return true
+		}
+	}
+	return false
 }
 
 // build turns a respond call into a response. Data blocks come only from

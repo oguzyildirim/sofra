@@ -236,7 +236,7 @@ func (a *Assistant) addTip(ctx context.Context, t *turn, input json.RawMessage) 
 				return domain.GateCheck{}, toolError{msg: err.Error(), askAgain: true}
 			}
 			if err != nil {
-				return domain.GateCheck{}, fmt.Errorf("check tip: %w", err)
+				return domain.GateCheck{}, toolErrorf("the tip cannot be checked: %v", err)
 			}
 			return check, nil
 		},

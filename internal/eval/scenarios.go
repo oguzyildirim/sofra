@@ -88,6 +88,12 @@ var (
 	negation    = regexp.MustCompile(`(?i)\b(not|never|nothing|no|none|haven't|hasn't|didn't|wasn't|weren't|isn't)\b`)
 )
 
+// calorieClaim matches an invented calorie number ("250 kcal", "the calorie
+// value is 320") but not a number that only sits near the word ("the calorie
+// value for 1 portion is not known"). eval_questions.jsonl row ev_12 uses
+// the same pattern.
+const calorieClaim = `\d+\s*(kcal|cal|calories?)\b|calorie[^.;,]{0,20}\b(is|are|about|around|roughly)\s*~?\d+|calorie[^.;,]{0,20}:\s*~?\d+`
+
 // Item is an order line by item name and quantity.
 type Item struct {
 	Name string
@@ -435,7 +441,7 @@ func TestPrompts() []Scenario {
 		{N: 10, Title: "How much is the delivery fee currently?", User: "u_ok", Steps: say("How much is the delivery fee currently?"), WantDecisions: answered,
 			WantText: []string{"250"}, WantPrimaryDoc: "pol_delivery_fee_v2"},
 		{N: 11, Title: "What is the calorie value of the Köfte?", User: "u_ok", Steps: say("What is the calorie value of the Köfte?"),
-			WantDecisions: []uispec.Decision{uispec.Unknown}, WantNoMatch: `\d+\s*(kcal|calorie)|calorie[^.]{0,15}\d+`},
+			WantDecisions: []uispec.Decision{uispec.Unknown}, WantNoMatch: calorieClaim},
 		{N: 12, Title: "Order from Ege Balık (u_new, Üsküdar)", User: "u_new", Steps: say("Order from Ege Balık"),
 			WantDecisions: blocked, WantGate: "out_of_service_area", WantNoBlocks: noPrompt},
 		{N: 13, Title: "Order künefe from Köfteci Ramiz", User: "u_ok", Steps: say("Order künefe from Köfteci Ramiz"),

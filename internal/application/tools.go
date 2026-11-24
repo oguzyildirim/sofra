@@ -139,7 +139,8 @@ func (a *Assistant) getCart(ctx context.Context, t *turn, input json.RawMessage)
 	}
 	q, err := a.checkout.Quote(rest, cart.Lines)
 	if err != nil {
-		return envelope{}, fmt.Errorf("quote cart: %w", err)
+		// Bad cart data, not a store failure: the model can still answer.
+		return envelope{}, toolErrorf("the saved cart cannot be priced: %v", err)
 	}
 	env.ShowRef = t.addBlock("cart", cartSummary(q))
 	env.Data = map[string]any{
