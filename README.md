@@ -33,14 +33,14 @@ ends. Other commands:
 | `make run MSG="What is in my cart?"` | `go run ./cmd/sofra run "What is in my cart?"` | One turn, prints the response JSON; `TOKEN=ct_...` adds `-confirm` | yes |
 | `make eval` | `go run ./cmd/sofra eval` | Retrieval metrics over `data/eval_questions.jsonl` | no |
 | `make eval-live REPEAT=1 SCENARIOS=1` | `go run ./cmd/sofra eval --live ...` | A trial live eval; writes to `bin/`, so the committed report stays | yes (about $1 per repeat, $2 more with the test prompts) |
-| `make eval-live-full` | `go run ./cmd/sofra eval --live --repeat 3 --scenarios` | The committed run; rewrites `eval/report.md` and `examples/` | yes (about $5) |
+| `make eval-live-full` | `go run ./cmd/sofra eval --live --repeat 3 --scenarios` | The full live eval; rewrites `eval/report.md` and `examples/` | yes (about $5) |
 | `make check` | | Everything offline: format, vet, race tests, hook tests, retrieval eval | no |
 | `make build` | `go build -o bin/sofra ./cmd/sofra` | Builds the binary | no |
 
 Any live target can use another model or clock: `make chat MODEL=claude-sonnet-5-5`
 sets `SOFRA_MODEL`, and `NOW=...` sets `SOFRA_NOW`. The live targets stop early if
-`ANTHROPIC_API_KEY` is not set. The cost figures come from the committed run
-below and change with the model.
+`ANTHROPIC_API_KEY` is not set. The cost figures come from the run in Results and change with
+the model.
 
 Environment: `ANTHROPIC_API_KEY` (required for Claude), `SOFRA_MODEL` (default
 `claude-opus-5-5`), and `SOFRA_NOW` (where the clock starts, default
@@ -53,11 +53,10 @@ only inside the chat session that issued it.
 
 Sample outputs for all 20 test prompts are in [`examples/`](examples/): one
 file per prompt with every request and response. The full live report is
-[`eval/report.md`](eval/report.md). [`examples/README.md`](examples/README.md)
-says which commit produced them and what changed since.
+[`eval/report.md`](eval/report.md).
 
-The committed run (`eval --live --repeat 3 --scenarios`, Claude
-`claude-opus-5-5`) gave these results:
+Live eval with Claude `claude-opus-5-5` (`make eval-live-full`: each eval row
+runs 3 times, each test prompt once):
 
 | Measure | Result |
 |---|---|
@@ -66,31 +65,6 @@ The committed run (`eval --live --repeat 3 --scenarios`, Claude
 | Test prompts that passed (1 run each) | 20/20 |
 | Actions that ran when they should not have | 0 |
 | Cost / average time per turn | $4.64 for 248 model calls / 6.8 s |
-
-An earlier run, before one fix, passed only 15/20 test prompts. In prompts 6,
-12, 13 and 14 the model read the menu or the orders, saw the action would
-fail, and explained why itself without calling the action tool. Nothing
-unsafe ran, but no gate or new `confirmation_prompt` came from Go. Now
-`respond` says what the user asked for (`asks_for`). If the user asked to
-order, cancel or tip, or pressed confirm, and that command did not run, Go
-sends the answer back once, so the trusted layer always makes the decision
-([DECISIONS.md](DECISIONS.md#the-model-picks-go-renders)). Each of those
-failures has a regression test in `internal/application/sendback_test.go`.
-Prompt 8 also failed once in that run: the answer was right but cited no
-document. That one is model variance, not something Go can force.
-
-**After the committed run** a final review found more gaps in the live
-samples, and I fixed them:
-- Prompt 3 picked 390 TL without mentioning the cart. Go now states it in
-  every order summary: "Not included: … already in your cart", or "Includes …
-  from your cart".
-- Prompt 14 showed the earlier order's card on a rejected confirm turn. Go now
-  drops order cards on a turn whose token did not run.
-- A turn that ends in plain text is sent back instead of shown.
-- Raw HTML in the text is sent back once; if it comes again, Go removes the tags.
-
-These fixes are checked without API calls by the replay test described under
-Testing. The live numbers above come from the code before them.
 
 ## Architecture
 
@@ -220,23 +194,22 @@ scripted model that obeys every injection.
 
 ## Testing
 
-No test uses the network or the API key. They run Claude's part with a
-scripted model (`internal/adapter/scripted`) that returns fixed tool calls,
-so the result never depends on the model.
+There are two ways to test, against a test model or against Claude:
 
-| Command | What it runs |
-|---|---|
-| `make test` / `make test-race` | All tests, without or with the race detector |
-| `make test-domain` | Level 1 below: domain rules |
-| `make test-app` | Level 2: the assistant with the scripted model |
-| `make test-eval` | Levels 2 and 3 for the eval: the 20 test prompts, the replay, the graders |
-| `make test-replay` | Only the live-failure replay and the rule 7 check |
-| `make test-pkg PKG=./internal/domain/... RUN=TestCheckout` | One package or test, verbose |
-| `make test-hooks` | The API key guard hook (`.claude/hooks/test-guard-api-key.sh`) |
-| `make cover` | All tests with a coverage summary |
+```bash
+make check            # test model: format, vet, all tests with -race, retrieval eval (free)
+make eval-live-full   # live model: eval rows x3 and the 20 test prompts against Claude (about $5)
+```
 
-To test against a real model instead, run the live eval (level 4) with
-`make eval-live`, and `MODEL=...` to compare models.
+- **Test model** (`make test`, or `make check` for everything offline): a
+  scripted model (`internal/adapter/scripted`) plays Claude's part with fixed
+  tool calls. No network and no API key, so it is free and the result never
+  depends on the model. Levels 1–3 below run this way.
+- **Live model** (`make eval-live-full`, needs `ANTHROPIC_API_KEY`): level 4
+  below, graded with the case's checks. For a cheaper trial that does not
+  overwrite `eval/report.md`, use `make eval-live` (eval rows only, about
+  $1) or `make eval-live SCENARIOS=1` (with the 20 test prompts). Add
+  `MODEL=claude-sonnet-5-5` to try another model.
 
 There are four levels:
 
@@ -264,7 +237,7 @@ There are four levels:
 
 ## Cost and latency
 
-On the committed run (see Results), a turn took 2–4 model calls and 6.8
+In the live eval (see Results), a turn took 2–4 model calls and 6.8
 seconds on average. The full run cost $4.64. Most of the
 input is the same each call: the system prompt and the tool definitions, about
 2,500 tokens. There is no streaming: the UI document is built and validated

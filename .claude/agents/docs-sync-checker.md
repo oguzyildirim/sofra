@@ -1,6 +1,6 @@
 ---
 name: docs-sync-checker
-description: Read-only check that the project docs (assumptions.md, DECISIONS.md, SPEC.md, README.md, examples/README.md) still match the code after a change. Use after Go behavior changes, before a commit. Suggests wording; never edits. Never uses the API key.
+description: Read-only check that the project docs (assumptions.md, DECISIONS.md, SPEC.md, README.md) still match the code after a change. Use after Go behavior changes, before a commit. Suggests wording; never edits. Never uses the API key.
 tools: Read, Grep, Glob, Bash
 ---
 
@@ -20,7 +20,7 @@ fully, not only the diff lines.
 For each behavior change in the diff:
 
 1. **Find every doc that describes it.** Grep `assumptions.md`,
-   `DECISIONS.md`, `SPEC.md`, `README.md`, `examples/README.md` and
+   `DECISIONS.md`, `SPEC.md`, `README.md` and
    `GLOSSARY.md` for the function, type, file, error text, flag or rule
    involved. Also check doc comments in the changed Go files and in their
    callers.

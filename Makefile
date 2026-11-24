@@ -127,5 +127,5 @@ eval-live: need-key ## Trial run into bin/: rows x REPEAT (about $1 each), SCENA
 		--report bin/eval-report.md --examples bin/examples
 
 .PHONY: eval-live-full
-eval-live-full: need-key ## The committed run: rows x3 and the 20 test prompts (about $5); rewrites eval/report.md and examples/
+eval-live-full: need-key ## The full live eval: rows x3 and the 20 test prompts (about $5); rewrites eval/report.md and examples/
 	$(SOFRA) eval --live --repeat 3 --scenarios

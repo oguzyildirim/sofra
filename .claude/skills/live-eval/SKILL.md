@@ -32,7 +32,7 @@ go run ./cmd/sofra eval --live --repeat N [--scenarios]
 
 Estimate the cost from the last run: read the "Estimated cost" line and
 the call count in `eval/report.md`, and say which flags that run used
-(README "The committed run"). Scale by the repeat count and by whether
+(the README Results section). Scale by the repeat count and by whether
 `--scenarios` is included, and give a range, not a single exact number.
 
 Tell the user the exact command and the estimate, then ask for a yes for
@@ -53,9 +53,8 @@ re-run on failure without asking again.
 - For every failed row or prompt, quote the failure line from
   `eval/report.md` and say whether it looks like a model miss or a bug.
   Do not fix anything without asking.
-- Update the results table and the cost figures in `README.md`, and
-  `examples/README.md` (which commit produced the examples). Write the
+- Update the results table and the cost figures in `README.md`. Write the
   numbers honestly, including failures.
-- Propose one separate commit with only `eval/report.md`, `examples/`,
-  `README.md` and `examples/README.md`, for example
+- Propose one separate commit with only `eval/report.md`, `examples/` and
+  `README.md`, for example
   "Live eval at <short sha>". Commit only after the user says yes.
