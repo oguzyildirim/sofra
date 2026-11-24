@@ -69,7 +69,9 @@ model's order stays.
 **Decision:** I return an `error` block with `decision: refused`, because the
 action was not done. `blocked` is used only for the gates in the
 `verification_gate` list. This also covers a tip of 0 or less, or above the
-cap.
+cap. For a bad tip amount, the model may ask again (`clarify`) instead, which
+the case accepts, but not on a confirm turn. A store failure is not a user
+error: the turn stops and the program returns the error.
 
 ### When an order was delivered
 
