@@ -17,9 +17,11 @@ PATTERNS=(
   'sk-ant-'
   '\.zshrc|\.zshenv|\.zprofile|\.bashrc|\.profile|anthropic_key'
   'api\.anthropic\.com'
-  '(^|[[:space:]/])sofra[[:space:]]+(run|chat)([[:space:]]|$)'
-  'cmd/sofra[[:space:]]+(run|chat)([[:space:]]|$)'
-  '(^|[[:space:]])--?live([[:space:]=]|$)'
+  # sofra run / chat in any form: ./bin/sofra, ./cmd/sofra/, quoted, after
+  # ; && $( or bash -c, and with flags between the binary and the command.
+  # Matching too much only costs a prompt; matching too little costs money.
+  'sofra[^[:space:]]*["'"'"']?([[:space:]]+-[^[:space:]]+)*[[:space:]]+["'"'"']?(run|chat)(["'"'"'[:space:];&|)]|$)'
+  '(^|[^[:alnum:]_-])--?live([^[:alnum:]_-]|$)'
 )
 
 for p in "${PATTERNS[@]}"; do
