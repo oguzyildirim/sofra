@@ -17,6 +17,7 @@ import (
 	"unicode"
 
 	"github.com/oguzyildirim/sofra/internal/domain"
+	"github.com/oguzyildirim/sofra/internal/domain/knowledge"
 )
 
 // BM25 parameters: the usual defaults. bm25K1 limits how much repeating a
@@ -28,7 +29,7 @@ const (
 
 // Index holds the current documents and their term statistics.
 type Index struct {
-	docs       []domain.Doc
+	docs       []knowledge.Doc
 	terms      []map[string]int // term frequencies per document
 	lengths    []int
 	avgLength  float64
@@ -37,13 +38,13 @@ type Index struct {
 }
 
 // Load reads knowledge/kb.jsonl, removes superseded documents and support
-// tickets (domain.CurateKnowledge) and indexes the rest.
+// tickets (knowledge.Curate) and indexes the rest.
 func Load(fsys fs.FS) (*Index, error) {
 	raw, err := fs.ReadFile(fsys, "knowledge/kb.jsonl")
 	if err != nil {
 		return nil, fmt.Errorf("read knowledge/kb.jsonl: %w", err)
 	}
-	var all []domain.Doc
+	var all []knowledge.Doc
 	sc := bufio.NewScanner(bytes.NewReader(raw))
 	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	for line := 1; sc.Scan(); line++ {
@@ -61,7 +62,7 @@ func Load(fsys fs.FS) (*Index, error) {
 		if err := json.Unmarshal(sc.Bytes(), &d); err != nil {
 			return nil, fmt.Errorf("decode knowledge base line %d: %w", line, err)
 		}
-		doc := domain.Doc{ID: d.ID, Title: d.Title, Body: d.Body, Category: d.Category, Tags: d.Tags}
+		doc := knowledge.Doc{ID: d.ID, Title: d.Title, Body: d.Body, Category: d.Category, Tags: d.Tags}
 		if d.Date != nil {
 			doc.Date = *d.Date
 		}
@@ -70,7 +71,7 @@ func Load(fsys fs.FS) (*Index, error) {
 	if err := sc.Err(); err != nil {
 		return nil, fmt.Errorf("read knowledge/kb.jsonl: %w", err)
 	}
-	current, superseded := domain.CurateKnowledge(all)
+	current, superseded := knowledge.Curate(all)
 	sort.Strings(superseded)
 	ix := &Index{docs: current, docFreq: map[string]int{}, superseded: superseded}
 	total := 0
@@ -99,7 +100,7 @@ func (ix *Index) Superseded() []string { return slices.Clone(ix.superseded) }
 
 // Search returns up to k documents, best first. The score is BM25 times the
 // document's authority, so a policy beats an announcement on the same words.
-func (ix *Index) Search(_ context.Context, query string, k int) ([]domain.Doc, error) {
+func (ix *Index) Search(_ context.Context, query string, k int) ([]knowledge.Doc, error) {
 	q := tokenize(query)
 	if len(q) == 0 || k <= 0 {
 		return nil, nil
@@ -123,7 +124,7 @@ func (ix *Index) Search(_ context.Context, query string, k int) ([]domain.Doc, e
 			score += idf * f * (bm25K1 + 1) / (f + norm)
 		}
 		if score > 0 {
-			hits = append(hits, hit{i: i, score: score * domain.Authority(ix.docs[i].Category)})
+			hits = append(hits, hit{i: i, score: score * knowledge.Authority(ix.docs[i].Category)})
 		}
 	}
 	sort.Slice(hits, func(x, y int) bool {
@@ -132,7 +133,7 @@ func (ix *Index) Search(_ context.Context, query string, k int) ([]domain.Doc, e
 		}
 		return ix.docs[hits[x].i].ID < ix.docs[hits[y].i].ID
 	})
-	out := make([]domain.Doc, 0, min(k, len(hits)))
+	out := make([]knowledge.Doc, 0, min(k, len(hits)))
 	for _, h := range hits[:min(k, len(hits))] {
 		d := ix.docs[h.i]
 		d.Tags = slices.Clone(d.Tags)

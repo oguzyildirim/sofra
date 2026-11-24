@@ -8,7 +8,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/oguzyildirim/sofra/internal/domain"
+	"github.com/oguzyildirim/sofra/internal/domain/knowledge"
 )
 
 // Model is one LLM call. Adapters: Claude, and a scripted fake for tests.
@@ -116,5 +116,5 @@ type Clock interface {
 // Retriever finds knowledge base documents for a query, best first. Only
 // current documents (not superseded, not support tickets) are returned.
 type Retriever interface {
-	Search(ctx context.Context, query string, k int) ([]domain.Doc, error)
+	Search(ctx context.Context, query string, k int) ([]knowledge.Doc, error)
 }

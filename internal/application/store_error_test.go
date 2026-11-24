@@ -10,6 +10,7 @@ import (
 	"github.com/oguzyildirim/sofra/internal/adapter/scripted"
 	"github.com/oguzyildirim/sofra/internal/application"
 	"github.com/oguzyildirim/sofra/internal/domain"
+	"github.com/oguzyildirim/sofra/internal/domain/knowledge"
 	"github.com/oguzyildirim/sofra/internal/uispec"
 )
 
@@ -21,7 +22,7 @@ func (failingUnitOfWork) Do(context.Context, func(domain.Tx) error) error { retu
 
 type failingRetriever struct{}
 
-func (failingRetriever) Search(context.Context, string, int) ([]domain.Doc, error) {
+func (failingRetriever) Search(context.Context, string, int) ([]knowledge.Doc, error) {
 	return nil, errDisk
 }
 
@@ -78,7 +79,7 @@ type switchRetriever struct {
 	fail *bool
 }
 
-func (r switchRetriever) Search(ctx context.Context, q string, k int) ([]domain.Doc, error) {
+func (r switchRetriever) Search(ctx context.Context, q string, k int) ([]knowledge.Doc, error) {
 	if *r.fail {
 		return nil, errDisk
 	}

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/oguzyildirim/sofra/internal/domain"
+	"github.com/oguzyildirim/sofra/internal/domain/knowledge"
 )
 
 // KnowledgeTopK is how many documents search_knowledge returns. The eval
@@ -63,7 +63,7 @@ func (a *Assistant) searchKnowledge(ctx context.Context, t *turn, input json.Raw
 			"body":       d.Body,
 			"category":   d.Category,
 			"date":       d.Date,
-			"authority":  domain.Authority(d.Category),
+			"authority":  knowledge.Authority(d.Category),
 			"supersedes": supersedes,
 		}
 		if d.Category == announcementCategory {

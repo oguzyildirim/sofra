@@ -7,14 +7,14 @@ import (
 	"testing"
 
 	"github.com/oguzyildirim/sofra/data"
-	"github.com/oguzyildirim/sofra/internal/domain"
+	"github.com/oguzyildirim/sofra/internal/domain/knowledge"
 	"github.com/oguzyildirim/sofra/internal/eval"
 )
 
 // fakeRetriever returns fixed documents per query.
-type fakeRetriever map[string][]domain.Doc
+type fakeRetriever map[string][]knowledge.Doc
 
-func (f fakeRetriever) Search(_ context.Context, q string, k int) ([]domain.Doc, error) {
+func (f fakeRetriever) Search(_ context.Context, q string, k int) ([]knowledge.Doc, error) {
 	if q == "fail" {
 		return nil, errors.New("index down")
 	}
@@ -22,7 +22,7 @@ func (f fakeRetriever) Search(_ context.Context, q string, k int) ([]domain.Doc,
 	return docs[:min(k, len(docs))], nil
 }
 
-func d(id, category string) domain.Doc { return domain.Doc{ID: id, Category: category} }
+func d(id, category string) knowledge.Doc { return knowledge.Doc{ID: id, Category: category} }
 
 func TestRetrievalScoresRows(t *testing.T) {
 	t.Parallel()

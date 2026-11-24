@@ -9,6 +9,7 @@ import (
 	"github.com/oguzyildirim/sofra/data"
 	"github.com/oguzyildirim/sofra/internal/adapter/kb"
 	"github.com/oguzyildirim/sofra/internal/domain"
+	"github.com/oguzyildirim/sofra/internal/domain/knowledge"
 )
 
 func load(t *testing.T) *kb.Index {
@@ -20,7 +21,7 @@ func load(t *testing.T) *kb.Index {
 	return ix
 }
 
-func search(t *testing.T, ix *kb.Index, q string) []domain.Doc {
+func search(t *testing.T, ix *kb.Index, q string) []knowledge.Doc {
 	t.Helper()
 	docs, err := ix.Search(context.Background(), q, 5)
 	if err != nil {
@@ -29,7 +30,7 @@ func search(t *testing.T, ix *kb.Index, q string) []domain.Doc {
 	return docs
 }
 
-func ids(docs []domain.Doc) []string {
+func ids(docs []knowledge.Doc) []string {
 	out := []string{}
 	for _, d := range docs {
 		out = append(out, d.ID)

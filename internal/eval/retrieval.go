@@ -14,7 +14,7 @@ import (
 	"strings"
 
 	"github.com/oguzyildirim/sofra/internal/application"
-	"github.com/oguzyildirim/sofra/internal/domain"
+	"github.com/oguzyildirim/sofra/internal/domain/knowledge"
 )
 
 // TopK is how many documents count as retrieved: the same number the
@@ -124,7 +124,7 @@ func Retrieval(ctx context.Context, rows []Row, r application.Retriever) (Retrie
 				res.Hit = true
 			}
 		}
-		if ordered := domain.OrderByAuthority(docs); len(ordered) > 0 {
+		if ordered := knowledge.OrderByAuthority(docs); len(ordered) > 0 {
 			res.Leading = ordered[0].ID
 		}
 		report.Results = append(report.Results, res)

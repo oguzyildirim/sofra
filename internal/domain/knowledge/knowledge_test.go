@@ -1,17 +1,17 @@
-package domain_test
+package knowledge_test
 
 import (
 	"slices"
 	"testing"
 
-	"github.com/oguzyildirim/sofra/internal/domain"
+	"github.com/oguzyildirim/sofra/internal/domain/knowledge"
 )
 
-func doc(id, title, category string, tags ...string) domain.Doc {
-	return domain.Doc{ID: id, Title: title, Category: category, Tags: tags, Date: "2026-01-01"}
+func doc(id, title, category string, tags ...string) knowledge.Doc {
+	return knowledge.Doc{ID: id, Title: title, Category: category, Tags: tags, Date: "2026-01-01"}
 }
 
-func ids(docs []domain.Doc) []string {
+func ids(docs []knowledge.Doc) []string {
 	out := []string{}
 	for _, d := range docs {
 		out = append(out, d.ID)
@@ -19,11 +19,11 @@ func ids(docs []domain.Doc) []string {
 	return out
 }
 
-func TestCurateKnowledgeRemovesSupersededDocuments(t *testing.T) {
+func TestCurateRemovesSupersededDocuments(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name string
-		doc  domain.Doc
+		doc  knowledge.Doc
 	}{
 		{"id ends in _v0", doc("howto_9_v0", "Change address", "howto")},
 		{"id ends in _old", doc("pol_x_v1_old", "Something", "policy")},
@@ -37,7 +37,7 @@ func TestCurateKnowledgeRemovesSupersededDocuments(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			newer := doc("pol_tip_v2", "Tips (current)", "policy")
-			current, superseded := domain.CurateKnowledge([]domain.Doc{tt.doc, newer})
+			current, superseded := knowledge.Curate([]knowledge.Doc{tt.doc, newer})
 			if slices.Contains(ids(current), tt.doc.ID) || !slices.Contains(superseded, tt.doc.ID) {
 				t.Errorf("current = %v, superseded = %v; want %s superseded", ids(current), superseded, tt.doc.ID)
 			}
@@ -45,23 +45,23 @@ func TestCurateKnowledgeRemovesSupersededDocuments(t *testing.T) {
 	}
 }
 
-func TestCurateKnowledgeKeepsCurrentDocuments(t *testing.T) {
+func TestCurateKeepsCurrentDocuments(t *testing.T) {
 	t.Parallel()
-	docs := []domain.Doc{
+	docs := []knowledge.Doc{
 		doc("howto_1", "My order did not arrive", "howto"),
 		doc("howto_10", "Track an order", "howto"),
 		doc("pol_tip_v2", "Tips", "policy"),
 		doc("faq_20", "Where does Sofra operate?", "faq"),
 	}
-	current, superseded := domain.CurateKnowledge(docs)
+	current, superseded := knowledge.Curate(docs)
 	if !slices.Equal(ids(current), []string{"howto_1", "howto_10", "pol_tip_v2", "faq_20"}) || len(superseded) != 0 {
 		t.Errorf("current = %v, superseded = %v; want all kept (howto_10 is not a version of howto_1)", ids(current), superseded)
 	}
 }
 
-func TestCurateKnowledgeSkipsSupportTickets(t *testing.T) {
+func TestCurateSkipsSupportTickets(t *testing.T) {
 	t.Parallel()
-	current, superseded := domain.CurateKnowledge([]domain.Doc{
+	current, superseded := knowledge.Curate([]knowledge.Doc{
 		doc("tkt_0001", "Customer asked about the fee", "support_ticket"),
 		doc("pol_fee", "Fee", "policy"),
 	})
@@ -72,7 +72,7 @@ func TestCurateKnowledgeSkipsSupportTickets(t *testing.T) {
 
 func TestCurrentDocumentListsWhatItSupersedes(t *testing.T) {
 	t.Parallel()
-	current, _ := domain.CurateKnowledge([]domain.Doc{
+	current, _ := knowledge.Curate([]knowledge.Doc{
 		doc("pol_delivery_fee_v1_old", "Delivery fee (2024 archive)", "policy", "archive"),
 		doc("pol_delivery_fee_v2", "Delivery fee (current)", "policy"),
 		doc("ann_fee_archive", "Delivery fee (archive)", "announcement"),
@@ -109,7 +109,7 @@ func TestAuthority(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			if got := domain.Authority(tt.category); got != tt.want {
+			if got := knowledge.Authority(tt.category); got != tt.want {
 				t.Errorf("Authority(%q) = %v, want %v", tt.category, got, tt.want)
 			}
 		})
@@ -118,14 +118,14 @@ func TestAuthority(t *testing.T) {
 
 func TestOrderByAuthorityKeepsRankWithinACategory(t *testing.T) {
 	t.Parallel()
-	ranked := []domain.Doc{
+	ranked := []knowledge.Doc{
 		doc("faq_20", "", "faq"),
 		doc("ann_fee_current", "", "announcement"),
 		doc("pol_delivery_fee_v2", "", "policy"),
 		doc("howto_2", "", "howto"),
 		doc("pol_min_order", "", "policy"),
 	}
-	got := ids(domain.OrderByAuthority(ranked))
+	got := ids(knowledge.OrderByAuthority(ranked))
 	want := []string{"pol_delivery_fee_v2", "pol_min_order", "faq_20", "howto_2", "ann_fee_current"}
 	if !slices.Equal(got, want) {
 		t.Errorf("OrderByAuthority() = %v, want %v", got, want)

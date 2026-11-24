@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/oguzyildirim/sofra/internal/domain"
+	"github.com/oguzyildirim/sofra/internal/domain/knowledge"
 	"github.com/oguzyildirim/sofra/internal/uispec"
 )
 
@@ -116,7 +117,7 @@ type turn struct {
 	quotes int
 	// docs are the KB documents retrieved in this turn, in the order they
 	// were first retrieved.
-	docs []domain.Doc
+	docs []knowledge.Doc
 	// confirmToken came with the request from the client. The model never
 	// sees it.
 	confirmToken string
@@ -160,9 +161,9 @@ func (t *turn) addBlock(ref string, b uispec.Block) string {
 
 // addDocs records retrieved documents; a document seen before keeps its
 // first rank.
-func (t *turn) addDocs(docs []domain.Doc) {
+func (t *turn) addDocs(docs []knowledge.Doc) {
 	for _, d := range docs {
-		if !slices.ContainsFunc(t.docs, func(x domain.Doc) bool { return x.ID == d.ID }) {
+		if !slices.ContainsFunc(t.docs, func(x knowledge.Doc) bool { return x.ID == d.ID }) {
 			t.docs = append(t.docs, d)
 		}
 	}
@@ -173,15 +174,15 @@ func (t *turn) addDocs(docs []domain.Doc) {
 // stays, because the model knows which one the answer is built on. Repeats
 // and ids that were not retrieved are dropped.
 func (t *turn) citedDocs(ids []string) []string {
-	var cited []domain.Doc
+	var cited []knowledge.Doc
 	for _, id := range ids {
-		i := slices.IndexFunc(t.docs, func(d domain.Doc) bool { return d.ID == id })
-		if i >= 0 && !slices.ContainsFunc(cited, func(d domain.Doc) bool { return d.ID == id }) {
+		i := slices.IndexFunc(t.docs, func(d knowledge.Doc) bool { return d.ID == id })
+		if i >= 0 && !slices.ContainsFunc(cited, func(d knowledge.Doc) bool { return d.ID == id }) {
 			cited = append(cited, t.docs[i])
 		}
 	}
 	out := []string{}
-	for _, d := range domain.OrderByAuthority(cited) {
+	for _, d := range knowledge.OrderByAuthority(cited) {
 		out = append(out, d.ID)
 	}
 	return out

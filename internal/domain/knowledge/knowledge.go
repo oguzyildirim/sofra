@@ -1,4 +1,7 @@
-package domain
+// Package knowledge holds the rules for the knowledge base: which documents
+// may answer questions, which are superseded, and how much each category is
+// trusted. It does no I/O.
+package knowledge
 
 import (
 	"regexp"
@@ -16,7 +19,7 @@ type Doc struct {
 	Tags     []string
 	Date     string
 	// Supersedes lists the old documents this one replaces. It is filled by
-	// CurateKnowledge.
+	// Curate.
 	Supersedes []string
 }
 
@@ -42,13 +45,13 @@ var (
 	baseSuffixes  = regexp.MustCompile(`(_(v\d+|old|archive|current))+$`)
 )
 
-// CurateKnowledge returns the documents that may answer questions, in input
+// Curate returns the documents that may answer questions, in input
 // order, and the ids of superseded ones. A document is superseded when its id
 // ends in _v0, _old or _archive, its title says legacy or archive, it has the
 // archive tag, or a higher _vN of the same base id exists. Documents with no
 // authority (support tickets) are left out and not counted as superseded.
 // Each current document lists the superseded documents of its base id.
-func CurateKnowledge(docs []Doc) (current []Doc, superseded []string) {
+func Curate(docs []Doc) (current []Doc, superseded []string) {
 	latest := map[string]int{} // base id -> highest version number
 	for _, d := range docs {
 		if v, ok := version(d.ID); ok && Authority(d.Category) > 0 {

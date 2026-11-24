@@ -98,8 +98,8 @@ The layout is hexagonal with DDD:
 
 - **`internal/domain`** holds every business rule. That includes the gates in
   the case's order, money in integer kuruş, quotes, the payment plan, tip rules,
-  token records and the rule for which document wins. It has no I/O and gets
-  `now` as a parameter.
+  token records, and in `internal/domain/knowledge` the rules for which
+  document wins. It has no I/O and gets `now` as a parameter.
 - **`internal/application`** holds the commands (`PlaceOrder`, `CancelOrder`,
   `AddTip`), the queries and the agent loop. Each tool the model can call maps
   to one command or query, so the model cannot skip a rule.
