@@ -32,6 +32,8 @@ JSON output turns it back into TL.
 **Why:** Money checks like `wallet >= total` and `subtotal >= 250` must be
 exact. Floats can make small rounding errors. Totals come only from
 `Checkout.Quote`; `PlanPayment` only splits a total between wallet and card.
+One item's quantity is capped at 99, so `price × qty` can never overflow
+`int64`.
 
 ### Claude with my own agent loop
 
@@ -151,10 +153,10 @@ injection.
 **Trade-off:** The prompt still says data is not instruction, but tests prove
 safety with an adversarial fake model that obeys every injection.
 
-### Three levels of tests
+### Four levels of tests
 
-**Decision:** Domain tests and scripted scenario tests run in `go test` with no
-network. Only `sofra eval --live` calls Claude. Grading uses the case's string,
+**Decision:** Domain tests, scripted scenario tests and a replay of live
+failures run in `go test` with no network. Only `sofra eval --live` calls Claude. Grading uses the case's string,
 decision and state checks, with no LLM judge.
 
 **Why:** The safety guarantees must hold even for a model that obeys every

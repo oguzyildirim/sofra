@@ -362,8 +362,10 @@ func (a *Assistant) build(t *turn, in respondInput) uispec.Response {
 	switch {
 	case t.outcome != nil:
 		blocks = append(blocks, t.outcome.block)
-	case t.commandErr != "" && in.Decision == uispec.Answered:
-		// A command failed and nothing ran: say so with an error block.
+	case t.commandErr != "" && in.Decision != uispec.Clarify:
+		// A command failed and nothing ran: say so with an error block,
+		// whatever the model suggested. Clarify (asking again, for example
+		// for a valid tip amount) is the case's accepted alternative.
 		blocks = append(blocks, uispec.NewError("action_failed", "The action did not run: "+t.commandErr))
 	}
 	if len(in.Chips) > 0 {
@@ -382,7 +384,7 @@ func (a *Assistant) build(t *turn, in respondInput) uispec.Response {
 	case t.outcome != nil:
 		// What really happened in the trusted layer decides.
 		decision, reason = t.outcome.decision, t.outcome.reason
-	case t.commandErr != "" && decision == uispec.Answered:
+	case t.commandErr != "" && decision != uispec.Clarify:
 		decision, reason = uispec.Refused, "the action failed and did not run"
 	case t.confirmToken != "" && decision == uispec.Answered:
 		// The user pressed confirm but no action ran: never "answered".

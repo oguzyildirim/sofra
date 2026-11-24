@@ -72,6 +72,9 @@ func TestCheckoutQuoteRejectsBadLines(t *testing.T) {
 		{"no lines", nil, domain.ErrEmptyOrder},
 		{"zero quantity", []domain.Line{{ItemID: "itm_013", Qty: 0}}, domain.ErrInvalidQty},
 		{"negative quantity", []domain.Line{{ItemID: "itm_013", Qty: -2}}, domain.ErrInvalidQty},
+		{"quantity above the cap", []domain.Line{{ItemID: "itm_013", Qty: domain.MaxQty + 1}}, domain.ErrInvalidQty},
+		{"int64 overflow quantity", []domain.Line{{ItemID: "itm_013", Qty: 945986875574850}}, domain.ErrInvalidQty},
+		{"repeated lines above the cap", []domain.Line{{ItemID: "itm_013", Qty: 60}, {ItemID: "itm_013", Qty: 40}}, domain.ErrInvalidQty},
 		{"item from another menu", []domain.Line{{ItemID: "itm_001", Qty: 1}}, domain.ErrUnknownItem},
 	}
 	checkout := domain.NewCheckout(domain.CurrentDeliveryPolicy())

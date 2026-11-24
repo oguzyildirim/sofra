@@ -5,10 +5,14 @@ import (
 	"fmt"
 )
 
+// MaxQty is the largest quantity of one item in an order. The cap keeps
+// price × qty far below the int64 limit, so money math stays exact.
+const MaxQty = 99
+
 // Quote errors.
 var (
 	ErrEmptyOrder  = errors.New("no items")
-	ErrInvalidQty  = errors.New("quantity must be at least 1")
+	ErrInvalidQty  = fmt.Errorf("quantity must be between 1 and %d", MaxQty)
 	ErrUnknownItem = errors.New("item is not on the menu")
 )
 
@@ -94,8 +98,14 @@ func MergeLines(lines []Line) ([]Line, error) {
 		if l.Qty < 1 {
 			return nil, fmt.Errorf("%w: %s", ErrInvalidQty, l.ItemID)
 		}
+		if l.Qty > MaxQty {
+			return nil, fmt.Errorf("%w: %s", ErrInvalidQty, l.ItemID)
+		}
 		if i, ok := index[l.ItemID]; ok {
 			out[i].Qty += l.Qty
+			if out[i].Qty > MaxQty {
+				return nil, fmt.Errorf("%w: %s", ErrInvalidQty, l.ItemID)
+			}
 			continue
 		}
 		index[l.ItemID] = len(out)

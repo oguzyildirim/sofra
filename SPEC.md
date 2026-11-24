@@ -325,7 +325,11 @@ Gates, in order:
   - G13 repeated `idempotency_key`
 - Claude adapter tests run against a local HTTP test server with saved
   responses.
-- Level 3, `sofra eval`: retrieval recall@5 over the 12 rows with expected
+- Level 3, live-failure replay (`go test`, scripted model): the 20 test
+  prompts through the live eval's grader, with a scripted model that repeats
+  what Claude did in live runs, mistakes included. Added after the first live
+  run.
+- Level 4, `sofra eval`: retrieval recall@5 over the 12 rows with expected
   docs, plus primary@1 on rows with `primary_doc_ids` (expected 12/12 and
   2/2), with no API key needed. With `--live`: each eval row as `u_ok` on fresh
   seed data in one turn, using the case's checks (strings, regex, decision,

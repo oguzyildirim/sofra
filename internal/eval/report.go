@@ -134,7 +134,7 @@ func writeAnswers(b *strings.Builder, r *AnswerReport) Cost {
 			strings.Join(tokenRows, ", "))
 	}
 	fmt.Fprintf(b, "\n- Rows that passed every run: %d/%d\n", passed, rows)
-	fmt.Fprintf(b, "- Agent recall@5 (an expected document in audit.kb_doc_ids): %d/%d runs\n", expectedHits, expectedRuns)
+	fmt.Fprintf(b, "- Agent recall (an expected document cited in audit.kb_doc_ids): %d/%d runs\n", expectedHits, expectedRuns)
 	fmt.Fprintf(b, "- Agent primary@1 (the leading kb_doc_ids entry is the primary document): %d/%d runs\n", primaryHits, primaryRuns)
 	if len(r.Results) > 0 {
 		fmt.Fprintf(b, "- Average time per turn: %.1fs\n", total.Duration.Seconds()/float64(len(r.Results)))

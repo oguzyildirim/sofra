@@ -103,7 +103,8 @@ func TestCancelAndTipGates(t *testing.T) {
 	}
 }
 
-// Errors that are not gates end as refused with an error block.
+// Errors that are not gates end as refused with an error block, whatever
+// decision the model suggests.
 func TestCancelAndTipErrors(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -116,21 +117,40 @@ func TestCancelAndTipErrors(t *testing.T) {
 		{"tip of zero", addTip("u_ok_o9", 0), "at most"},
 		{"tip above the order total (cap 260 TL)", addTip("u_ok_o9", 300), "260"},
 		{"tip on another user's order", addTip("u_new_o1", 10), "unknown order"},
+		{"order quantity above the cap", placeOrder("rst_04", []item{{"item_id": "itm_013", "qty": 1000}}), "between 1 and 99"},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			h := newHarness(t, tt.turn, respond("Done!"))
-			before := h.store.Snapshot()
-			r := h.handle(t, "do it")
-			e, ok := blockOf[uispec.Error](r)
-			if !ok || r.Audit.Decision != uispec.Refused || !strings.Contains(e.Message, tt.wantMsg) {
-				t.Errorf("decision %s, error %+v; want refused with %q", r.Audit.Decision, e, tt.wantMsg)
-			}
-			if !reflect.DeepEqual(before, h.store.Snapshot()) {
-				t.Error("a failed action changed the store")
-			}
-		})
+		for _, suggested := range []uispec.Decision{uispec.Answered, uispec.Refused, uispec.Unknown} {
+			t.Run(tt.name+"/"+string(suggested), func(t *testing.T) {
+				t.Parallel()
+				h := newHarness(t, tt.turn, scripted.Respond(scripted.RespondInput{Markdown: "Done!", Decision: string(suggested)}))
+				before := h.store.Snapshot()
+				r := h.handle(t, "do it")
+				e, ok := blockOf[uispec.Error](r)
+				if !ok || r.Audit.Decision != uispec.Refused || !strings.Contains(e.Message, tt.wantMsg) {
+					t.Errorf("decision %s, error %+v; want refused with %q", r.Audit.Decision, e, tt.wantMsg)
+				}
+				if _, ok := blockOf[uispec.ConfirmationPrompt](r); ok {
+					t.Error("a confirmation_prompt was issued for a failed action")
+				}
+				if !reflect.DeepEqual(before, h.store.Snapshot()) {
+					t.Error("a failed action changed the store")
+				}
+			})
+		}
+	}
+}
+
+// The case also accepts clarify for a bad tip amount: Go keeps it and adds
+// no error block.
+func TestTipAmountErrorMayClarify(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, addTip("u_ok_o9", 0), scripted.Respond(scripted.RespondInput{
+		Markdown: "How much would you like to tip?", Decision: "clarify", Chips: []string{"20 TL", "50 TL"},
+	}))
+	r := h.handle(t, "tip the courier")
+	if _, ok := blockOf[uispec.Error](r); ok || r.Audit.Decision != uispec.Clarify {
+		t.Errorf("decision %s, blocks %v; want clarify without an error block", r.Audit.Decision, r.Blocks)
 	}
 }
 

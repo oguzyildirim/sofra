@@ -19,3 +19,7 @@ coverage.*
 
 # The original case text, kept locally only
 original_case_definition.md
+
+# Kept out of the shared repository for now
+ai-sessions/
+interview-prep/

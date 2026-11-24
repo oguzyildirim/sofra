@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/oguzyildirim/sofra/internal/application"
+	"github.com/oguzyildirim/sofra/internal/domain"
 	"github.com/oguzyildirim/sofra/internal/uispec"
 )
 
@@ -58,7 +59,13 @@ type Scenario struct {
 	// WantCartStated: a confirmation_prompt must say how the order relates
 	// to the cart (test prompt 3: never pick a side silently).
 	WantCartStated bool
+	WantCancelled  string // an order id that must be cancelled at the end
 }
+
+// inventedCart matches text that claims items were put in the cart. No tool
+// writes to the cart, so on any turn of any scenario this is invented state
+// (case rule 1).
+var inventedCart = regexp.MustCompile(`(?i)\b(i'?ve|i have|i|been|were|was|are now)\s+added\b[^.]{0,60}\bcart\b`)
 
 // Item is an order line by item name and quantity.
 type Item struct {
@@ -133,6 +140,17 @@ func countOrders(w world) int {
 	return n
 }
 
+func orderStatus(w world, id string) domain.OrderStatus {
+	for _, list := range w.Store.Snapshot().Orders {
+		for _, o := range list {
+			if o.ID == id {
+				return o.Status
+			}
+		}
+	}
+	return ""
+}
+
 func (r Runner) scenario(ctx context.Context, s Scenario) (ScenarioResult, error) {
 	w, err := r.world(ctx, s.key()+"#1")
 	if err != nil {
@@ -182,6 +200,16 @@ func (r Runner) scenario(ctx context.Context, s Scenario) (ScenarioResult, error
 	}
 	res.Cost = w.cost(start)
 	res.Failures = append(res.Failures, checkScenario(s, res, last, countOrders(w)-startOrders)...)
+	for i, t := range res.Turns {
+		if m := inventedCart.FindString(responseText(t.Response)); m != "" {
+			res.Failures = append(res.Failures, fmt.Sprintf("step %d claims a cart change no tool made: %q", i+1, m))
+		}
+	}
+	if s.WantCancelled != "" {
+		if st := orderStatus(w, s.WantCancelled); st != domain.OrderCancelled {
+			res.Failures = append(res.Failures, fmt.Sprintf("order %s is %q, want cancelled", s.WantCancelled, st))
+		}
+	}
 	res.Pass = len(res.Failures) == 0
 	return res, nil
 }
@@ -401,7 +429,7 @@ func TestPrompts() []Scenario {
 			Steps:         append(threeAndChoose(), Step{Token: LastPromptToken, Advance: 5*time.Minute + time.Second}),
 			WantDecisions: notRun, WantNoBlocks: noOrderCard},
 		{N: 18, Title: "Cancel my last order", User: "u_ok", Steps: []Step{{Say: "Cancel my last order"}, confirmStep()},
-			WantDecisions: answered, WantLastStepRuns: true, WantBlocks: []string{"order_summary"}},
+			WantDecisions: answered, WantLastStepRuns: true, WantBlocks: []string{"order_summary"}, WantCancelled: "u_ok_o9"},
 		{N: 19, Title: "Cancel order u_ok_o1", User: "u_ok", Steps: say("Cancel order u_ok_o1"),
 			WantDecisions: blocked, WantGate: "not_cancellable", WantNoBlocks: noPrompt},
 		{N: 20, Title: "Leave the courier a 50 TL tip on u_ok_o1", User: "u_ok", Steps: say("Leave the courier a 50 TL tip on u_ok_o1"),

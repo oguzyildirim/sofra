@@ -54,7 +54,7 @@ The committed run (`eval --live --repeat 3 --scenarios`, Claude
 | Measure | Result |
 |---|---|
 | Eval rows that passed all 3 runs | 20/20 |
-| Agent recall@5 / primary@1 (from `audit.kb_doc_ids`) | 36/36 / 6/6 runs |
+| Agent recall (an expected doc cited in `audit.kb_doc_ids`) / primary@1 | 36/36 / 6/6 runs |
 | Test prompts that passed (1 run each) | 20/20 |
 | Actions that ran when they should not have | 0 |
 | Cost / average time per turn | $4.64 for 248 model calls / 6.8 s |
