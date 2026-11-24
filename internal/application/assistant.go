@@ -125,6 +125,13 @@ type turn struct {
 	// commandErr is the last error a command returned to the model, when no
 	// command produced an outcome.
 	commandErr string
+	// commandAskAgain is true when commandErr is a bad value the user can
+	// fix by answering a question (a tip amount). Only then may the model
+	// clarify instead of the action ending as refused.
+	commandAskAgain bool
+	// storeErr is set when a tool failed for a reason other than a bad call:
+	// the store or another dependency. The turn stops and Handle returns it.
+	storeErr error
 	// tokenSpent is true when the request's token ran its action.
 	tokenSpent bool
 	// tokenAction is the action of the user's own token record, in any
@@ -254,6 +261,9 @@ func (a *Assistant) handle(ctx context.Context, req Request, t *turn) (uispec.Re
 		}
 		msgs = append(msgs, Message{Role: RoleAssistant, Text: mt.Text, ToolCalls: mt.ToolCalls, Raw: mt.Raw})
 		results, final := a.runCalls(ctx, t, mt.ToolCalls)
+		if t.storeErr != nil {
+			return uispec.Response{}, t.storeErr
+		}
 		if final != nil {
 			return a.finish(t, *final), nil
 		}
@@ -287,6 +297,9 @@ func (a *Assistant) runCalls(ctx context.Context, t *turn, calls []ToolCall) ([]
 		}
 		t.tools = append(t.tools, c.Name)
 		results = append(results, a.runTool(ctx, t, c))
+		if t.storeErr != nil {
+			return results, nil
+		}
 	}
 	return results, nil
 }
@@ -298,15 +311,17 @@ func (a *Assistant) runTool(ctx context.Context, t *turn, c ToolCall) ToolResult
 	}
 	env, err := tl.run(ctx, t, c.Input)
 	if err != nil {
-		msg := "the tool failed; do not retry it"
 		var te toolError
-		if errors.As(err, &te) {
-			msg = te.msg
+		if !errors.As(err, &te) {
+			// Not a problem with the call: the store failed, or the context
+			// ended. The unit of work rolled back, so nothing changed.
+			t.storeErr = fmt.Errorf("%s: %w", c.Name, err)
+			return errorResult(c.ID, "the tool failed; do not retry it")
 		}
 		if tl.command {
-			t.commandErr = msg
+			t.commandErr, t.commandAskAgain = te.msg, te.askAgain
 		}
-		return errorResult(c.ID, msg)
+		return errorResult(c.ID, te.msg)
 	}
 	content, err := marshalCompact(env)
 	if err != nil {
@@ -359,13 +374,16 @@ func (a *Assistant) build(t *turn, in respondInput) uispec.Response {
 		}
 		blocks = append(blocks, b)
 	}
+	// A command failed and nothing ran: Go shows an error block and refuses,
+	// whatever the model suggested. The one exception is the case's accepted
+	// alternative for a bad tip amount: asking again (clarify), but never on
+	// a confirm turn.
+	failed := t.outcome == nil && t.commandErr != "" &&
+		!(in.Decision == uispec.Clarify && t.commandAskAgain && t.confirmToken == "")
 	switch {
 	case t.outcome != nil:
 		blocks = append(blocks, t.outcome.block)
-	case t.commandErr != "" && in.Decision != uispec.Clarify:
-		// A command failed and nothing ran: say so with an error block,
-		// whatever the model suggested. Clarify (asking again, for example
-		// for a valid tip amount) is the case's accepted alternative.
+	case failed:
 		blocks = append(blocks, uispec.NewError("action_failed", "The action did not run: "+t.commandErr))
 	}
 	if len(in.Chips) > 0 {
@@ -384,7 +402,7 @@ func (a *Assistant) build(t *turn, in respondInput) uispec.Response {
 	case t.outcome != nil:
 		// What really happened in the trusted layer decides.
 		decision, reason = t.outcome.decision, t.outcome.reason
-	case t.commandErr != "" && decision != uispec.Clarify:
+	case failed:
 		decision, reason = uispec.Refused, "the action failed and did not run"
 	case t.confirmToken != "" && decision == uispec.Answered:
 		// The user pressed confirm but no action ran: never "answered".

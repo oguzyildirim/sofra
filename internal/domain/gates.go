@@ -64,7 +64,7 @@ func NewOrderGates(checkout Checkout) OrderGates { return OrderGates{checkout: c
 // PlaceOrder checks, in the case's order: service area, items (on the menu
 // and available), age, minimum order, payment. The service area comes first,
 // so it is checked even before the items are. An error means the input is
-// invalid (no items, a quantity below 1).
+// invalid (no items, a quantity outside 1..MaxQty).
 func (g OrderGates) PlaceOrder(u User, r Restaurant, lines []Line) (GateCheck, error) {
 	if !r.DeliversTo(u.District) {
 		return GateCheck{Gate: GateOutOfServiceArea}, nil

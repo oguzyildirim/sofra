@@ -72,7 +72,7 @@ func (a *Assistant) commandTools() []tool {
 					"call it with an empty items list: it then only checks whether the restaurant delivers to the user.",
 				InputSchema: json.RawMessage(`{"type":"object","properties":{` +
 					`"restaurant_id":{"type":"string"},` +
-					`"items":{"type":"array","items":{"type":"object","properties":{"item_id":{"type":"string"},"qty":{"type":"integer"}},"required":["item_id","qty"],"additionalProperties":false}}` +
+					itemsSchema +
 					`},"required":["restaurant_id","items"],"additionalProperties":false}`),
 			},
 			run:     a.placeOrder,

@@ -32,6 +32,13 @@ type harness struct {
 // model, the same way the binary wires Claude.
 func newHarness(t *testing.T, turns ...application.ModelTurn) *harness {
 	t.Helper()
+	return newHarnessWith(t, nil, turns...)
+}
+
+// newHarnessWith lets a test replace dependencies, for example with one that
+// fails.
+func newHarnessWith(t *testing.T, edit func(*application.Deps), turns ...application.ModelTurn) *harness {
+	t.Helper()
 	store, err := memstore.Load(data.FS)
 	if err != nil {
 		t.Fatal(err)
@@ -42,7 +49,7 @@ func newHarness(t *testing.T, turns ...application.ModelTurn) *harness {
 	}
 	m := scripted.New(turns...)
 	clk := clock.NewFake(now)
-	a, err := application.NewAssistant(context.Background(), application.Deps{
+	deps := application.Deps{
 		Model:         m,
 		Clock:         clk,
 		Users:         store.Users(),
@@ -54,7 +61,11 @@ func newHarness(t *testing.T, turns ...application.ModelTurn) *harness {
 		Retriever:     testIndex(t),
 		Checkout:      domain.NewCheckout(domain.CurrentDeliveryPolicy()),
 		Validator:     v,
-	})
+	}
+	if edit != nil {
+		edit(&deps)
+	}
+	a, err := application.NewAssistant(context.Background(), deps)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,6 +205,7 @@ func TestRespondErrorsGoBackToTheModel(t *testing.T) {
 	}{
 		{"clarify with one chip", scripted.Respond(scripted.RespondInput{Markdown: "Which one?", Decision: "clarify", Chips: []string{"This"}}), "at least 2 chips"},
 		{"decision only Go may set", scripted.Respond(scripted.RespondInput{Markdown: "Done.", Decision: "needs_confirmation"}), "not allowed"},
+		{"decision only a gate may set", scripted.Respond(scripted.RespondInput{Markdown: "Blocked.", Decision: "blocked"}), "not allowed"},
 		{"empty markdown", scripted.Respond(scripted.RespondInput{Markdown: "  ", Decision: "answered"}), "must not be empty"},
 		{"markdown too long", scripted.Respond(scripted.RespondInput{Markdown: strings.Repeat("a", 4001), Decision: "answered"}), "longer than"},
 		{"chip too long", scripted.Respond(scripted.RespondInput{Markdown: "ok", Decision: "answered", Chips: []string{strings.Repeat("b", 41)}}), "chip"},

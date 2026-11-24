@@ -95,16 +95,13 @@ func MergeLines(lines []Line) ([]Line, error) {
 	var out []Line
 	index := map[string]int{}
 	for _, l := range lines {
-		if l.Qty < 1 {
-			return nil, fmt.Errorf("%w: %s", ErrInvalidQty, l.ItemID)
-		}
-		if l.Qty > MaxQty {
+		if l.Qty < 1 || l.Qty > MaxQty {
 			return nil, fmt.Errorf("%w: %s", ErrInvalidQty, l.ItemID)
 		}
 		if i, ok := index[l.ItemID]; ok {
 			out[i].Qty += l.Qty
 			if out[i].Qty > MaxQty {
-				return nil, fmt.Errorf("%w: %s", ErrInvalidQty, l.ItemID)
+				return nil, fmt.Errorf("%w: %s (%d in total)", ErrInvalidQty, l.ItemID, out[i].Qty)
 			}
 			continue
 		}

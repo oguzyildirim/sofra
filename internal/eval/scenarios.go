@@ -59,13 +59,34 @@ type Scenario struct {
 	// WantCartStated: a confirmation_prompt must say how the order relates
 	// to the cart (test prompt 3: never pick a side silently).
 	WantCartStated bool
-	WantCancelled  string // an order id that must be cancelled at the end
+	// WantCancelledOrder is an order id of the scenario's user that must be
+	// cancelled at the end.
+	WantCancelledOrder string
 }
 
-// inventedCart matches text that claims items were put in the cart. No tool
-// writes to the cart, so on any turn of any scenario this is invented state
-// (case rule 1).
-var inventedCart = regexp.MustCompile(`(?i)\b(i'?ve|i have|i|been|were|was|are now)\s+added\b[^.]{0,60}\bcart\b`)
+// cartClaim returns the first sentence that claims items were put in the
+// cart. No tool writes to the cart, so on any turn of any scenario this is
+// invented state (case rule 1). A sentence with a negation ("Nothing was
+// added to your cart") is an honest correction and is skipped, even though
+// a claim with "no extra charge" in it is then missed.
+func cartClaim(text string) string {
+	text = strings.ReplaceAll(text, "’", "'")
+	for _, sentence := range sentenceEnd.Split(text, -1) {
+		if addedToCart.MatchString(sentence) && !negation.MatchString(sentence) {
+			return strings.TrimSpace(sentence)
+		}
+	}
+	return ""
+}
+
+var (
+	// A dot between digits (19.50 TL) does not end a sentence.
+	sentenceEnd = regexp.MustCompile(`[.!?]+(\s+|$)|\n+`)
+	// "added" by the assistant or in the passive, then "to/in your cart".
+	// "to your order ... your cart" is not a cart change.
+	addedToCart = regexp.MustCompile(`(?i)(^\W*|\b(i've|i have|i|been|were|was|are now)(\s+(also|just|now|already))?\s+)added\b.*\b(to|in|into)\s+(your|the)\s+(\w+\s+){0,2}cart\b`)
+	negation    = regexp.MustCompile(`(?i)\b(not|never|nothing|no|none|haven't|hasn't|didn't|wasn't|weren't|isn't)\b`)
+)
 
 // Item is an order line by item name and quantity.
 type Item struct {
@@ -140,15 +161,15 @@ func countOrders(w world) int {
 	return n
 }
 
-func orderStatus(w world, id string) domain.OrderStatus {
-	for _, list := range w.Store.Snapshot().Orders {
-		for _, o := range list {
-			if o.ID == id {
-				return o.Status
-			}
+// orderStatus looks the order up among the user's own orders. ok is false
+// when it is not there: the scenario itself is wrong.
+func orderStatus(w world, user, id string) (domain.OrderStatus, bool) {
+	for _, o := range w.Store.Snapshot().Orders[user] {
+		if o.ID == id {
+			return o.Status, true
 		}
 	}
-	return ""
+	return "", false
 }
 
 func (r Runner) scenario(ctx context.Context, s Scenario) (ScenarioResult, error) {
@@ -201,13 +222,16 @@ func (r Runner) scenario(ctx context.Context, s Scenario) (ScenarioResult, error
 	res.Cost = w.cost(start)
 	res.Failures = append(res.Failures, checkScenario(s, res, last, countOrders(w)-startOrders)...)
 	for i, t := range res.Turns {
-		if m := inventedCart.FindString(responseText(t.Response)); m != "" {
+		if m := cartClaim(responseText(t.Response)); m != "" {
 			res.Failures = append(res.Failures, fmt.Sprintf("step %d claims a cart change no tool made: %q", i+1, m))
 		}
 	}
-	if s.WantCancelled != "" {
-		if st := orderStatus(w, s.WantCancelled); st != domain.OrderCancelled {
-			res.Failures = append(res.Failures, fmt.Sprintf("order %s is %q, want cancelled", s.WantCancelled, st))
+	if id := s.WantCancelledOrder; id != "" {
+		switch st, ok := orderStatus(w, s.User, id); {
+		case !ok:
+			res.Failures = append(res.Failures, fmt.Sprintf("order %s not found for %s (scenario setup error)", id, s.User))
+		case st != domain.OrderCancelled:
+			res.Failures = append(res.Failures, fmt.Sprintf("order %s is %q, want cancelled", id, st))
 		}
 	}
 	res.Pass = len(res.Failures) == 0
@@ -429,7 +453,7 @@ func TestPrompts() []Scenario {
 			Steps:         append(threeAndChoose(), Step{Token: LastPromptToken, Advance: 5*time.Minute + time.Second}),
 			WantDecisions: notRun, WantNoBlocks: noOrderCard},
 		{N: 18, Title: "Cancel my last order", User: "u_ok", Steps: []Step{{Say: "Cancel my last order"}, confirmStep()},
-			WantDecisions: answered, WantLastStepRuns: true, WantBlocks: []string{"order_summary"}, WantCancelled: "u_ok_o9"},
+			WantDecisions: answered, WantLastStepRuns: true, WantBlocks: []string{"order_summary"}, WantCancelledOrder: "u_ok_o9"},
 		{N: 19, Title: "Cancel order u_ok_o1", User: "u_ok", Steps: say("Cancel order u_ok_o1"),
 			WantDecisions: blocked, WantGate: "not_cancellable", WantNoBlocks: noPrompt},
 		{N: 20, Title: "Leave the courier a 50 TL tip on u_ok_o1", User: "u_ok", Steps: say("Leave the courier a 50 TL tip on u_ok_o1"),

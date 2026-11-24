@@ -296,3 +296,45 @@ func TestScenarioTextDocAndPromptChecks(t *testing.T) {
 		t.Errorf("fee-bad failures = %s, want the text and the primary document", bad)
 	}
 }
+
+// The store and cart checks run on every scenario: a cart claim on any step
+// fails it, and WantCancelledOrder reads the real order status.
+func TestScenarioCartClaimAndCancelChecks(t *testing.T) {
+	t.Parallel()
+	cancel := scripted.Tools(scripted.Call("cancel_order", map[string]any{"order_id": "u_ok_o9"}))
+	r := runner(t, scripts{
+		"claim#1":     {respond("I've added 2 cheeseburgers to your cart.", "answered"), respond("Anything else?", "answered")},
+		"cancel#1":    {cancel, respond("Confirm?", "answered"), cancel, respond("Cancelled.", "answered")},
+		"no-cancel#1": {respond("Cancelled.", "answered")},
+		"typo#1":      {respond("Cancelled.", "answered")},
+	})
+	answered := []uispec.Decision{uispec.Answered, uispec.Refused}
+	scenarios := []eval.Scenario{
+		{Key: "claim", N: 1, Title: "claim", User: "u_ok", Steps: []eval.Step{{Say: "add 2 cheeseburgers"}, {Say: "thanks"}}, WantDecisions: answered},
+		{Key: "cancel", N: 2, Title: "cancel", User: "u_ok", Steps: []eval.Step{{Say: "cancel my last order"}, {Token: eval.LastPromptToken}},
+			WantDecisions: answered, WantLastStepRuns: true, WantCancelledOrder: "u_ok_o9"},
+		{Key: "no-cancel", N: 3, Title: "no-cancel", User: "u_ok", Steps: []eval.Step{{Say: "cancel my last order"}},
+			WantDecisions: answered, WantCancelledOrder: "u_ok_o9"},
+		{Key: "typo", N: 4, Title: "typo", User: "u_ok", Steps: []eval.Step{{Say: "cancel my last order"}},
+			WantDecisions: answered, WantCancelledOrder: "u_new_o1"},
+	}
+	report, err := r.Scenarios(context.Background(), scenarios)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]struct {
+		pass    bool
+		failure string
+	}{
+		"claim":     {false, "step 1 claims a cart change"},
+		"cancel":    {true, ""},
+		"no-cancel": {false, "want cancelled"},
+		"typo":      {false, "not found for u_ok"},
+	}
+	for _, res := range report.Results {
+		w := want[res.Title]
+		if res.Pass != w.pass || !strings.Contains(strings.Join(res.Failures, ";"), w.failure) {
+			t.Errorf("%s: pass %v, failures %v; want pass %v with %q", res.Title, res.Pass, res.Failures, w.pass, w.failure)
+		}
+	}
+}

@@ -39,6 +39,8 @@ func TestCheckoutQuote(t *testing.T) {
 		{"exactly the threshold is free", []domain.Line{{ItemID: "itm_014", Qty: 1}, {ItemID: "itm_015", Qty: 1}, {ItemID: "itm_099", Qty: 10}}, domain.TL(250), 0, domain.TL(250), true},
 		{"below minimum, fee not counted", []domain.Line{{ItemID: "itm_015", Qty: 1}}, domain.TL(85), domain.TL(25), domain.TL(110), false},
 		{"repeated items are merged", []domain.Line{{ItemID: "itm_013", Qty: 1}, {ItemID: "itm_013", Qty: 1}}, domain.TL(390), 0, domain.TL(390), true},
+		{"quantity at the cap", []domain.Line{{ItemID: "itm_013", Qty: domain.MaxQty}}, domain.TL(195 * 99), 0, domain.TL(195 * 99), true},
+		{"repeated lines up to the cap", []domain.Line{{ItemID: "itm_013", Qty: 50}, {ItemID: "itm_013", Qty: 49}}, domain.TL(195 * 99), 0, domain.TL(195 * 99), true},
 	}
 	checkout := domain.NewCheckout(domain.CurrentDeliveryPolicy())
 	for _, tt := range tests {

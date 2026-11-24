@@ -12,10 +12,22 @@ import (
 )
 
 // toolError is an error the model may read: it explains what was wrong with
-// the call. Other errors reach the model only as a generic message.
-type toolError struct{ msg string }
+// the call. askAgain marks a bad value the user can fix by answering a
+// question. Any other error means the store failed: the turn stops and
+// Handle returns it.
+type toolError struct {
+	msg      string
+	askAgain bool
+}
 
 func (e toolError) Error() string { return e.msg }
+
+// itemsSchema is the order lines input of quote_checkout and place_order.
+// The quantity range repeats domain.MaxQty so the model gets it right the
+// first time; the domain still checks it.
+var itemsSchema = fmt.Sprintf(`"items":{"type":"array","items":{"type":"object","properties":{`+
+	`"item_id":{"type":"string"},"qty":{"type":"integer","minimum":1,"maximum":%d}},`+
+	`"required":["item_id","qty"],"additionalProperties":false}}`, domain.MaxQty)
 
 func toolErrorf(format string, args ...any) error {
 	return toolError{msg: fmt.Sprintf(format, args...)}
@@ -79,7 +91,7 @@ func (a *Assistant) queryTools(cuisines []string) ([]tool, error) {
 				Description: "Price items at one restaurant: subtotal, delivery fee, total, minimum order and whether it is met. The only source of order totals. Show it with show_ref.",
 				InputSchema: json.RawMessage(`{"type":"object","properties":{` +
 					`"restaurant_id":{"type":"string"},` +
-					`"items":{"type":"array","items":{"type":"object","properties":{"item_id":{"type":"string"},"qty":{"type":"integer"}},"required":["item_id","qty"],"additionalProperties":false}}` +
+					itemsSchema +
 					`},"required":["restaurant_id","items"],"additionalProperties":false}`),
 			},
 			run: a.quoteCheckout,

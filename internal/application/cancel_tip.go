@@ -26,7 +26,7 @@ type orderCommand struct {
 	orderID string
 	params  string // canonical, bound to the token
 	// check runs the gates. A toolError means the request itself is wrong
-	// (a bad tip amount).
+	// (a bad tip amount, which the user may fix by answering again).
 	check func(u domain.User, o domain.Order) (domain.GateCheck, error)
 	// gateText explains a closed gate.
 	gateText func(s orderState) (reason, cta string)
@@ -233,7 +233,7 @@ func (a *Assistant) addTip(ctx context.Context, t *turn, input json.RawMessage) 
 		check: func(u domain.User, o domain.Order) (domain.GateCheck, error) {
 			check, err := a.gates.AddTip(u, o, amount, now)
 			if errors.Is(err, domain.ErrTipAmount) {
-				return domain.GateCheck{}, toolError{msg: err.Error()}
+				return domain.GateCheck{}, toolError{msg: err.Error(), askAgain: true}
 			}
 			if err != nil {
 				return domain.GateCheck{}, fmt.Errorf("check tip: %w", err)

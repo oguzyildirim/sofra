@@ -127,7 +127,7 @@ func TestCancelAndTipErrors(t *testing.T) {
 				before := h.store.Snapshot()
 				r := h.handle(t, "do it")
 				e, ok := blockOf[uispec.Error](r)
-				if !ok || r.Audit.Decision != uispec.Refused || !strings.Contains(e.Message, tt.wantMsg) {
+				if !ok || e.Code != "action_failed" || r.Audit.Decision != uispec.Refused || !strings.Contains(e.Message, tt.wantMsg) {
 					t.Errorf("decision %s, error %+v; want refused with %q", r.Audit.Decision, e, tt.wantMsg)
 				}
 				if _, ok := blockOf[uispec.ConfirmationPrompt](r); ok {
@@ -145,13 +145,74 @@ func TestCancelAndTipErrors(t *testing.T) {
 // no error block.
 func TestTipAmountErrorMayClarify(t *testing.T) {
 	t.Parallel()
-	h := newHarness(t, addTip("u_ok_o9", 0), scripted.Respond(scripted.RespondInput{
-		Markdown: "How much would you like to tip?", Decision: "clarify", Chips: []string{"20 TL", "50 TL"},
-	}))
+	h := newHarness(t, addTip("u_ok_o9", 0), clarify())
 	r := h.handle(t, "tip the courier")
 	if _, ok := blockOf[uispec.Error](r); ok || r.Audit.Decision != uispec.Clarify {
 		t.Errorf("decision %s, blocks %v; want clarify without an error block", r.Audit.Decision, r.Blocks)
 	}
+}
+
+// Clarify never hides any other failed command, and never a failure on a
+// confirm turn: the model could write "Done" and label it clarify.
+func TestClarifyDoesNotHideOtherFailures(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		turn application.ModelTurn
+	}{
+		{"unknown order", cancelOrder("u_ok_o99")},
+		{"another user's order", addTip("u_new_o1", 10)},
+		{"quantity above the cap", placeOrder("rst_04", []item{{"item_id": "itm_013", "qty": 1000}})},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			h := newHarness(t, tt.turn, clarify())
+			before := h.store.Snapshot()
+			r := h.handle(t, "do it")
+			if e, ok := blockOf[uispec.Error](r); !ok || e.Code != "action_failed" || r.Audit.Decision != uispec.Refused {
+				t.Errorf("decision %s, blocks %v; want refused with an action_failed block", r.Audit.Decision, r.Blocks)
+			}
+			if !reflect.DeepEqual(before, h.store.Snapshot()) {
+				t.Error("a failed action changed the store")
+			}
+		})
+	}
+
+	t.Run("bad tip amount on a confirm turn", func(t *testing.T) {
+		t.Parallel()
+		h := newHarness(t, addTip("u_ok_o9", 50), respond("Confirm the tip?"), addTip("u_ok_o9", 0), clarify())
+		p, _ := blockOf[uispec.ConfirmationPrompt](h.handle(t, "Leave a 50 TL tip on u_ok_o9"))
+		r := h.handleReq(t, confirmReq(p.ConfirmToken, "confirm"))
+		if e, ok := blockOf[uispec.Error](r); !ok || e.Code != "action_failed" || r.Audit.Decision != uispec.Refused {
+			t.Errorf("decision %s, blocks %v; want refused with an action_failed block", r.Audit.Decision, r.Blocks)
+		}
+		if h.wallet(t, "u_ok") != domain.TL(800) {
+			t.Error("a failed confirm paid a tip")
+		}
+	})
+}
+
+// A failed command followed by one that works in the same turn: the outcome
+// decides, and the earlier error leaves no block behind.
+func TestCommandErrorThenSuccess(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t,
+		placeOrder("rst_04", []item{{"item_id": "itm_013", "qty": 1000}}),
+		placeOrder("rst_04", cartPlusTwo),
+		respond("Please confirm your order."),
+	)
+	r := h.handle(t, "order cheeseburgers")
+	if _, ok := blockOf[uispec.ConfirmationPrompt](r); !ok || r.Audit.Decision != uispec.NeedsConfirmation {
+		t.Errorf("decision %s; want needs_confirmation with a prompt", r.Audit.Decision)
+	}
+	if _, ok := blockOf[uispec.Error](r); ok {
+		t.Error("the earlier error left an error block")
+	}
+}
+
+func clarify() application.ModelTurn {
+	return scripted.Respond(scripted.RespondInput{Markdown: "Done! Anything else?", Decision: "clarify", Chips: []string{"20 TL", "50 TL"}})
 }
 
 // A tip is confirmed, paid wallet first, and a second tip is added to the
