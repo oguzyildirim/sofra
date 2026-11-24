@@ -14,25 +14,33 @@ More detail lives in three short files:
 
 ## Running it
 
-Requirements: Go 1.27 and an Anthropic API key. The model is Claude
+Requirements: Go 1.27, an Anthropic API key, and GNU Make (optional: each
+target is a short `go` command, and `make -n <target>` prints it). The model is Claude
 `claude-opus-5-5`, called through the official Go SDK.
 
 ```bash
 export ANTHROPIC_API_KEY=...        # the key comes only from the environment
-go run ./cmd/sofra chat             # talk to the assistant as u_ok
+make chat                           # talk to the assistant as u_ok (same as go run ./cmd/sofra chat)
 ```
 
-That one command is all you need. In `chat`, `/confirm` sends the token from
+That one command is all you need. `make` lists every target. In `chat`, `/confirm` sends the token from
 the last `confirmation_prompt`, the way a confirm button would, and `/quit`
 ends. Other commands:
 
-| Command | What it does | Needs the key |
-|---|---|---|
-| `go run ./cmd/sofra chat -user u_lowbalance` | Chat as another seed user | yes |
-| `go run ./cmd/sofra run "What is in my cart?"` | One turn, prints the response JSON | yes |
-| `go run ./cmd/sofra eval` | Retrieval metrics over `data/eval_questions.jsonl` | no |
-| `go run ./cmd/sofra eval --live --repeat 3 --scenarios` | Eval rows and the 20 test prompts against Claude; writes `eval/report.md` and `examples/` | yes (costs money) |
-| `go test -race ./...` | All tests, with a scripted model and no network | no |
+| Make target | Same as | What it does | Needs the key |
+|---|---|---|---|
+| `make chat USER_ID=u_lowbalance` | `go run ./cmd/sofra chat -user u_lowbalance` | Chat as another seed user | yes |
+| `make run MSG="What is in my cart?"` | `go run ./cmd/sofra run "What is in my cart?"` | One turn, prints the response JSON; `TOKEN=ct_...` adds `-confirm` | yes |
+| `make eval` | `go run ./cmd/sofra eval` | Retrieval metrics over `data/eval_questions.jsonl` | no |
+| `make eval-live REPEAT=1 SCENARIOS=1` | `go run ./cmd/sofra eval --live ...` | A trial live eval; writes to `bin/`, so the committed report stays | yes (about $1 per repeat, $2 more with the test prompts) |
+| `make eval-live-full` | `go run ./cmd/sofra eval --live --repeat 3 --scenarios` | The committed run; rewrites `eval/report.md` and `examples/` | yes (about $5) |
+| `make check` | | Everything offline: format, vet, race tests, hook tests, retrieval eval | no |
+| `make build` | `go build -o bin/sofra ./cmd/sofra` | Builds the binary | no |
+
+Any live target can use another model or clock: `make chat MODEL=claude-sonnet-5-5`
+sets `SOFRA_MODEL`, and `NOW=...` sets `SOFRA_NOW`. The live targets stop early if
+`ANTHROPIC_API_KEY` is not set. The cost figures come from the committed run
+below and change with the model.
 
 Environment: `ANTHROPIC_API_KEY` (required for Claude), `SOFRA_MODEL` (default
 `claude-opus-5-5`), and `SOFRA_NOW` (where the clock starts, default
@@ -211,6 +219,24 @@ scripted model that obeys every injection.
   confirmation or a result.
 
 ## Testing
+
+No test uses the network or the API key. They run Claude's part with a
+scripted model (`internal/adapter/scripted`) that returns fixed tool calls,
+so the result never depends on the model.
+
+| Command | What it runs |
+|---|---|
+| `make test` / `make test-race` | All tests, without or with the race detector |
+| `make test-domain` | Level 1 below: domain rules |
+| `make test-app` | Level 2: the assistant with the scripted model |
+| `make test-eval` | Levels 2 and 3 for the eval: the 20 test prompts, the replay, the graders |
+| `make test-replay` | Only the live-failure replay and the rule 7 check |
+| `make test-pkg PKG=./internal/domain/... RUN=TestCheckout` | One package or test, verbose |
+| `make test-hooks` | The API key guard hook (`.claude/hooks/test-guard-api-key.sh`) |
+| `make cover` | All tests with a coverage summary |
+
+To test against a real model instead, run the live eval (level 4) with
+`make eval-live`, and `MODEL=...` to compare models.
 
 There are four levels:
 

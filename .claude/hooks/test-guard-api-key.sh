@@ -30,6 +30,12 @@ check ask 'go run ./cmd/sofra eval -live'
 check ask 'echo $ANTHROPIC_API_KEY'
 check ask 'source ~/.zshrc'
 check ask 'curl https://api.anthropic.com/v1/messages'
+check ask 'make chat'
+check ask 'make run MSG="hi"'
+check ask 'make USER_ID=u_new chat'
+check ask 'make eval-live REPEAT=2'
+check ask 'make eval-live-full'
+check ask 'make check && make run MSG=x'
 
 # Offline work: must not ask.
 check allow 'go test ./...'
@@ -38,6 +44,10 @@ check allow 'go run ./cmd/sofra eval'
 check allow 'go build ./cmd/sofra'
 check allow 'git status --short'
 check allow 'grep -rn "deliver" internal'
+check allow 'make check'
+check allow 'make test-pkg RUN=TestCheckout'
+check allow 'make eval'
+check allow 'make -n help'
 
 [[ $fail -eq 0 ]] && echo "guard-api-key: all cases pass"
 exit $fail

@@ -22,6 +22,8 @@ PATTERNS=(
   # Matching too much only costs a prompt; matching too little costs money.
   'sofra[^[:space:]]*["'"'"']?([[:space:]]+-[^[:space:]]+)*[[:space:]]+["'"'"']?(run|chat)(["'"'"'[:space:];&|)]|$)'
   '(^|[^[:alnum:]_-])--?live([^[:alnum:]_-]|$)'
+  # The Makefile's live targets.
+  '(^|[^[:alnum:]_-])make([[:space:]]+[^[:space:]]+)*[[:space:]]+(chat|run|eval-live|eval-live-full|need-key)([[:space:];&|)]|$)'
 )
 
 for p in "${PATTERNS[@]}"; do
