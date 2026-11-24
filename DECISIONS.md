@@ -64,32 +64,31 @@ must send it.
 
 **Decision:** The model ends each turn with a `respond` tool: text, which tool
 results to show, and a suggested decision. Go builds every data block from the
-tool results of the current turn and sets the final `audit.decision`.
+tool results of the current turn and sets the final `audit.decision`. At most
+one sensitive command runs per turn.
 
 **Why:** A price or token can't be invented in a card if the model never writes
 the card. The `text` block can still contain an invented number, so the eval
-checks those.
+checks those. When a command returned a gate, a confirmation or a result, Go
+sets the decision; otherwise Go checks the model's suggestion (`answered` needs
+a KB document that was really retrieved).
 
-When a command returned a gate, a confirmation or a result, Go sets
-`audit.decision`. Otherwise the model suggests one and Go checks it (for
-example, `answered` needs a KB document that was really retrieved). At most one
-sensitive command runs per turn.
-
-`respond` also says what the user asked for (`asks_for`: order, cancel, tip
-or none). If the user asked for an action, or pressed confirm, and its command
-did not run, Go sends `respond` back once. In the live run the model often
-refused on its own after reading the menu, so the gate never ran. Now the
-trusted layer always decides, and an action request where nothing ran is never
-`answered`. A turn that ends in plain text instead of `respond` is sent back
-the same way, because plain text would skip these checks. Raw HTML in the
-text or chips is sent back once; if it comes again, Go removes the tags. The eval measures `audit.decision` on its own,
-so it must match what really happened in the trusted layer.
-
-The model also maps words to data values: `search_restaurants` takes a cuisine
-from the list in the data (for "pizza", Italian), and Go filters by the user's
+The model maps words to data values, and Go does the rest: for "pizza" it picks
+the cuisine Italian from the list in the data, and Go filters by the user's
 district and sorts by rating. A name search alone would miss Napoli Fırın.
-The text `q` matches restaurant names and menu item names, so "margherita" also
-finds both Italian places.
+
+### Go sends the answer back once
+
+**Decision:** `respond` says what the user asked for (`asks_for`: order,
+cancel, tip or none). If the user asked for an action, or pressed confirm, and
+its command did not run, Go sends `respond` back once. Plain text instead of
+`respond`, and raw HTML, are sent back the same way; HTML that comes again is
+stripped.
+
+**Why:** In a live run the model often refused on its own after reading the
+menu, so no gate ran. Now the trusted layer always decides, an action request
+where nothing ran is never `answered`, and the eval's `audit.decision` matches
+what really happened.
 
 ### Clarify with existing blocks
 

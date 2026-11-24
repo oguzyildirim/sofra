@@ -117,6 +117,7 @@ func TestCancelAndTipErrors(t *testing.T) {
 		{"tip of zero", addTip("u_ok_o9", 0), "at most"},
 		{"tip above the order total (cap 260 TL)", addTip("u_ok_o9", 300), "260"},
 		{"tip on another user's order", addTip("u_new_o1", 10), "unknown order"},
+		{"tip amount too large to convert", addTip("u_ok_o9", 1e300), "amount must be a number"},
 		{"order quantity above the cap", placeOrder("rst_04", []item{{"item_id": "itm_013", "qty": 1000}}), "between 1 and 99"},
 	}
 	for _, tt := range tests {

@@ -224,7 +224,11 @@ func (a *Assistant) addTip(ctx context.Context, t *turn, input json.RawMessage) 
 	if err := decodeInput(input, &in); err != nil {
 		return envelope{}, err
 	}
-	amount := domain.MoneyFromTRY(in.AmountTRY)
+	amount, err := domain.ParseTRY(in.AmountTRY)
+	if err != nil {
+		// A bad amount: the user can fix it by answering again.
+		return envelope{}, toolError{msg: err.Error(), askAgain: true}
+	}
 	now := a.clock.Now()
 	return a.runOrderCommand(ctx, t, orderCommand{
 		action:  domain.ActionAddTip,

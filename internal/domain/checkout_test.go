@@ -2,6 +2,7 @@ package domain_test
 
 import (
 	"errors"
+	"math"
 	"testing"
 
 	"github.com/oguzyildirim/sofra/internal/domain"
@@ -87,6 +88,18 @@ func TestCheckoutQuoteRejectsBadLines(t *testing.T) {
 				t.Errorf("Quote() error = %v, want %v", err, tt.want)
 			}
 		})
+	}
+}
+
+func TestParseTRY(t *testing.T) {
+	t.Parallel()
+	if got, err := domain.ParseTRY(50.5); err != nil || got != 5050 {
+		t.Errorf("ParseTRY(50.5) = %d, %v; want 5050 kuruş", got, err)
+	}
+	for _, bad := range []float64{1e300, -1e300, domain.MaxInputTRY + 1, math.NaN(), math.Inf(1)} {
+		if _, err := domain.ParseTRY(bad); !errors.Is(err, domain.ErrAmountOutOfRange) {
+			t.Errorf("ParseTRY(%g) error = %v, want ErrAmountOutOfRange", bad, err)
+		}
 	}
 }
 

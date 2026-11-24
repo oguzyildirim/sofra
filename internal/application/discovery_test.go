@@ -67,6 +67,9 @@ func TestSearchRestaurants(t *testing.T) {
 		{"name text matches", "u_ok", map[string]any{"q": "pizza"}, []string{"rst_02"}},
 		{"menu item text matches", "u_ok", map[string]any{"q": "margherita"}, []string{"rst_11", "rst_02"}},
 		{"cuisine is not case sensitive", "u_ok", map[string]any{"cuisine": "italian"}, []string{"rst_11", "rst_02"}},
+		{"Turkish letters typed in ASCII match a name", "u_ok", map[string]any{"q": "kofteci ramiz"}, []string{"rst_01"}},
+		{"Turkish capitals match a menu item", "u_ok", map[string]any{"q": "IZGARA KÖFTE"}, []string{"rst_01"}},
+		{"a named restaurant outside the area, typed in ASCII, is still flagged", "u_ok", map[string]any{"q": "ege balik"}, []string{"rst_07"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

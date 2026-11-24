@@ -142,14 +142,6 @@ func (ix *Index) Search(_ context.Context, query string, k int) ([]domain.Doc, e
 	return out, nil
 }
 
-// turkishFold maps Turkish letters to their ASCII base, so "İstanbul",
-// "istanbul" and "ıstanbul" are the same term.
-var turkishFold = strings.NewReplacer(
-	"İ", "i", "I", "i", "ı", "i",
-	"Ş", "s", "ş", "s", "Ç", "c", "ç", "c",
-	"Ğ", "g", "ğ", "g", "Ö", "o", "ö", "o", "Ü", "u", "ü", "u",
-)
-
 // stopWords are common English words that carry no topic.
 var stopWords = func() map[string]bool {
 	m := map[string]bool{}
@@ -164,7 +156,7 @@ var stopWords = func() map[string]bool {
 // tokenize lower-cases, folds Turkish letters, splits on anything that is not
 // a letter or digit, and drops stop words.
 func tokenize(s string) []string {
-	s = strings.ToLower(turkishFold.Replace(s))
+	s = domain.FoldText(s)
 	words := strings.FieldsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
 	out := words[:0]
 	for _, w := range words {

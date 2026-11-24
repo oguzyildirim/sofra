@@ -119,18 +119,19 @@ func matchesCuisine(r domain.Restaurant, cuisine string) bool {
 }
 
 // matchesName reports whether q names the restaurant. An empty q names none.
+// Turkish letters are folded, so "ege balik" names "Ege Balık".
 func matchesName(r domain.Restaurant, q string) bool {
-	q = strings.ToLower(strings.TrimSpace(q))
-	return q != "" && strings.Contains(strings.ToLower(r.Name), q)
+	q = domain.FoldText(strings.TrimSpace(q))
+	return q != "" && strings.Contains(domain.FoldText(r.Name), q)
 }
 
 func matchesText(r domain.Restaurant, q string) bool {
-	q = strings.ToLower(strings.TrimSpace(q))
-	if q == "" || strings.Contains(strings.ToLower(r.Name), q) {
+	q = domain.FoldText(strings.TrimSpace(q))
+	if q == "" || strings.Contains(domain.FoldText(r.Name), q) {
 		return true
 	}
 	return slices.ContainsFunc(r.Menu, func(it domain.MenuItem) bool {
-		return strings.Contains(strings.ToLower(it.Name), q)
+		return strings.Contains(domain.FoldText(it.Name), q)
 	})
 }
 

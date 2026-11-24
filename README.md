@@ -281,7 +281,9 @@ that later fails validation.
   live eval checks the text.
 - If the model answers a policy question without calling `search_knowledge` at
   all, Go cannot tell it is ungrounded, so the decision stays as the model set
-  it. The opposite is strict: if a turn searched the knowledge base but cites
+  it. The same holds when it cites a retrieved document that does not answer
+  the question: Go checks that the document was retrieved, not that it fits,
+  so an unanswerable question could still end as `answered`. The opposite is strict: if a turn searched the knowledge base but cites
   no document, `answered` becomes `unknown`, even when the answer came from
   restaurant data.
 - Rule 7 in text answers relies on the prompt and the `current_state` note on
