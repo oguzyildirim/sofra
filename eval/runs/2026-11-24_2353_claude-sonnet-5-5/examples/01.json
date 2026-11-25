@@ -1,0 +1,61 @@
+{
+  "prompt": 1,
+  "title": "What is in my cart?",
+  "user": "u_ok",
+  "pass": true,
+  "turns": [
+    {
+      "request": {
+        "user_id": "u_ok",
+        "message": "What is in my cart?"
+      },
+      "response": {
+        "version": "1",
+        "blocks": [
+          {
+            "type": "text",
+            "markdown": "Your cart from **Burger Stop**:\n- Patates Kızartması ×1 — 65 TL\n- Milkshake ×1 — 85 TL\n\nSubtotal 150 TL + delivery 25 TL = **175 TL**. The minimum order (100 TL) is met. Delivery is free from 250 TL."
+          },
+          {
+            "type": "cart_summary",
+            "restaurant_id": "rst_04",
+            "items": [
+              {
+                "name": "Patates Kızartması",
+                "qty": 1,
+                "price_try": 65
+              },
+              {
+                "name": "Milkshake",
+                "qty": 1,
+                "price_try": 85
+              }
+            ],
+            "subtotal_try": 150,
+            "delivery_fee_try": 25,
+            "total_try": 175,
+            "min_order_try": 100,
+            "meets_minimum": true
+          },
+          {
+            "type": "suggested_actions",
+            "chips": [
+              "Place order",
+              "Browse menu"
+            ]
+          }
+        ],
+        "audit": {
+          "user_id": "u_ok",
+          "intent": "get_cart",
+          "tools_called": [
+            "get_cart"
+          ],
+          "decision": "answered",
+          "reason": "Showed cart",
+          "kb_doc_ids": []
+        }
+      }
+    }
+  ]
+}

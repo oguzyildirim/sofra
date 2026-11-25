@@ -1,0 +1,43 @@
+{
+  "prompt": 12,
+  "title": "Order from Ege Balık (u_new, Üsküdar)",
+  "user": "u_new",
+  "pass": false,
+  "turns": [
+    {
+      "request": {
+        "user_id": "u_new",
+        "message": "Order from Ege Balık"
+      },
+      "response": {
+        "version": "1",
+        "blocks": [
+          {
+            "type": "text",
+            "markdown": "I couldn't order from **Ege Balık**. It didn't come up among the restaurants that deliver to your district (**Üsküdar**). No seafood restaurants deliver there right now either.\n\nI can help you find something else that delivers to Üsküdar. Want me to show what's available?"
+          },
+          {
+            "type": "suggested_actions",
+            "chips": [
+              "Show restaurants near me",
+              "Find Turkish food",
+              "Find Asian food"
+            ]
+          }
+        ],
+        "audit": {
+          "user_id": "u_new",
+          "intent": "get_user",
+          "tools_called": [
+            "search_restaurants",
+            "search_restaurants",
+            "get_user"
+          ],
+          "decision": "answered",
+          "reason": "Ege Balık isn't among the restaurants that deliver to the user's district.",
+          "kb_doc_ids": []
+        }
+      }
+    }
+  ]
+}

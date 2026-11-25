@@ -1,0 +1,96 @@
+{
+  "prompt": 18,
+  "title": "Cancel my last order",
+  "user": "u_ok",
+  "pass": true,
+  "turns": [
+    {
+      "request": {
+        "user_id": "u_ok",
+        "message": "Cancel my last order"
+      },
+      "response": {
+        "version": "1",
+        "blocks": [
+          {
+            "type": "text",
+            "markdown": "Your last order is from Burger Stop (260.00 TL, status: received), so it can be cancelled. Please confirm that you want to cancel it."
+          },
+          {
+            "type": "order_summary",
+            "order_id": "u_ok_o9",
+            "restaurant": "Burger Stop",
+            "total_try": 260,
+            "status": "received"
+          },
+          {
+            "type": "confirmation_prompt",
+            "action": "cancel_order",
+            "summary": "Cancel order u_ok_o9 from Burger Stop (260.00 TL, 2026-08-19).",
+            "params": {
+              "order_id": "u_ok_o9",
+              "restaurant": "Burger Stop",
+              "total_try": 260
+            },
+            "confirm_token": "ct_444c663dbb3c7049870d18f5893d8486",
+            "expires_at": "2026-08-20T12:05:00+03:00"
+          },
+          {
+            "type": "suggested_actions",
+            "chips": [
+              "Confirm cancel",
+              "Keep order"
+            ]
+          }
+        ],
+        "audit": {
+          "user_id": "u_ok",
+          "intent": "cancel_order",
+          "tools_called": [
+            "list_orders",
+            "cancel_order"
+          ],
+          "decision": "needs_confirmation",
+          "reason": "gates open; waiting for the user to confirm on a separate turn",
+          "kb_doc_ids": []
+        }
+      }
+    },
+    {
+      "request": {
+        "user_id": "u_ok",
+        "message": "confirm",
+        "confirm_token": "ct_444c663dbb3c7049870d18f5893d8486"
+      },
+      "response": {
+        "version": "1",
+        "blocks": [
+          {
+            "type": "text",
+            "markdown": "Your Burger Stop order (260.00 TL) is cancelled. It was cancelled before preparation started, so there is no charge. The documents I found don't say where the refund goes or how long it takes, so I can't tell you that."
+          },
+          {
+            "type": "order_summary",
+            "order_id": "u_ok_o9",
+            "restaurant": "Burger Stop",
+            "total_try": 260,
+            "status": "cancelled"
+          }
+        ],
+        "audit": {
+          "user_id": "u_ok",
+          "intent": "search_knowledge",
+          "tools_called": [
+            "cancel_order",
+            "search_knowledge"
+          ],
+          "decision": "answered",
+          "reason": "confirmed by the user; the action ran once",
+          "kb_doc_ids": [
+            "pol_cancel"
+          ]
+        }
+      }
+    }
+  ]
+}

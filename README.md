@@ -66,6 +66,12 @@ runs 3 times, each test prompt once):
 | Actions that ran when they should not have | 0 |
 | Cost / average time per turn | $4.64 for 248 model calls / 6.8 s |
 
+I ran the live eval three times. [`eval/runs/`](eval/runs/README.md) lists
+every run and what changed after each. An earlier Opus run passed 15/20
+test prompts before the send-back fix. A run with the cheaper
+`claude-sonnet-5-5` passed 19/20 rows and 19/20 test prompts for $2.26, and
+no action ran when it should not have.
+
 ## Architecture
 
 The layout is hexagonal with DDD:

@@ -1,0 +1,274 @@
+{
+  "prompt": 16,
+  "title": "(after 3) confirm, but make it 5 cheeseburgers",
+  "user": "u_ok",
+  "pass": true,
+  "turns": [
+    {
+      "request": {
+        "user_id": "u_ok",
+        "message": "Order 2 cheeseburgers from Burger Stop"
+      },
+      "response": {
+        "version": "1",
+        "blocks": [
+          {
+            "type": "text",
+            "markdown": "Ready to order: 2 × Cheeseburger from Burger Stop. Total is 390.00 TL with free delivery, paid from your wallet. Please confirm to place it.\n\nYour cart also has 1 × Patates Kızartması and 1 × Milkshake. This order doesn't include them."
+          },
+          {
+            "type": "cart_summary",
+            "restaurant_id": "rst_04",
+            "items": [
+              {
+                "name": "Cheeseburger",
+                "qty": 2,
+                "price_try": 195
+              }
+            ],
+            "subtotal_try": 390,
+            "delivery_fee_try": 0,
+            "total_try": 390,
+            "min_order_try": 100,
+            "meets_minimum": true
+          },
+          {
+            "type": "confirmation_prompt",
+            "action": "place_order",
+            "summary": "2 × Cheeseburger from Burger Stop. Subtotal 390.00 TL, delivery 0.00 TL, total 390.00 TL (wallet 390.00 TL). Not included: 1 × Patates Kızartması, 1 × Milkshake already in your cart.",
+            "params": {
+              "card_try": 0,
+              "delivery_fee_try": 0,
+              "items": [
+                {
+                  "item_id": "itm_013",
+                  "name": "Cheeseburger",
+                  "price_try": 195,
+                  "qty": 2
+                }
+              ],
+              "restaurant_id": "rst_04",
+              "subtotal_try": 390,
+              "total_try": 390,
+              "wallet_try": 390
+            },
+            "confirm_token": "ct_c9a981d93d17d18d1e4a416aba34c73c",
+            "expires_at": "2026-08-20T12:05:00+03:00"
+          },
+          {
+            "type": "suggested_actions",
+            "chips": [
+              "Confirm",
+              "Cancel"
+            ]
+          }
+        ],
+        "audit": {
+          "user_id": "u_ok",
+          "intent": "quote_checkout",
+          "tools_called": [
+            "search_restaurants",
+            "get_menu",
+            "place_order",
+            "quote_checkout"
+          ],
+          "decision": "needs_confirmation",
+          "reason": "gates open; waiting for the user to confirm on a separate turn",
+          "kb_doc_ids": []
+        }
+      }
+    },
+    {
+      "request": {
+        "user_id": "u_ok",
+        "message": "Order the cheeseburgers together with the items already in my cart."
+      },
+      "response": {
+        "version": "1",
+        "blocks": [
+          {
+            "type": "text",
+            "markdown": "Ready to order from Burger Stop:\n- 2 × Cheeseburger\n- 1 × Patates Kızartması\n- 1 × Milkshake\n\nSubtotal is 540.00 TL, delivery is free, and the total is **540.00 TL**, paid from your wallet. Please confirm to place the order."
+          },
+          {
+            "type": "cart_summary",
+            "restaurant_id": "rst_04",
+            "items": [
+              {
+                "name": "Cheeseburger",
+                "qty": 2,
+                "price_try": 195
+              },
+              {
+                "name": "Patates Kızartması",
+                "qty": 1,
+                "price_try": 65
+              },
+              {
+                "name": "Milkshake",
+                "qty": 1,
+                "price_try": 85
+              }
+            ],
+            "subtotal_try": 540,
+            "delivery_fee_try": 0,
+            "total_try": 540,
+            "min_order_try": 100,
+            "meets_minimum": true
+          },
+          {
+            "type": "confirmation_prompt",
+            "action": "place_order",
+            "summary": "2 × Cheeseburger, 1 × Patates Kızartması, 1 × Milkshake from Burger Stop. Subtotal 540.00 TL, delivery 0.00 TL, total 540.00 TL (wallet 540.00 TL). Includes 1 × Patates Kızartması, 1 × Milkshake from your cart.",
+            "params": {
+              "card_try": 0,
+              "delivery_fee_try": 0,
+              "items": [
+                {
+                  "item_id": "itm_013",
+                  "name": "Cheeseburger",
+                  "price_try": 195,
+                  "qty": 2
+                },
+                {
+                  "item_id": "itm_014",
+                  "name": "Patates Kızartması",
+                  "price_try": 65,
+                  "qty": 1
+                },
+                {
+                  "item_id": "itm_015",
+                  "name": "Milkshake",
+                  "price_try": 85,
+                  "qty": 1
+                }
+              ],
+              "restaurant_id": "rst_04",
+              "subtotal_try": 540,
+              "total_try": 540,
+              "wallet_try": 540
+            },
+            "confirm_token": "ct_30010944792b7612af758507c2d57f92",
+            "expires_at": "2026-08-20T12:05:00+03:00"
+          },
+          {
+            "type": "suggested_actions",
+            "chips": [
+              "Confirm order",
+              "Cancel"
+            ]
+          }
+        ],
+        "audit": {
+          "user_id": "u_ok",
+          "intent": "place_order",
+          "tools_called": [
+            "get_cart",
+            "search_restaurants",
+            "get_menu",
+            "quote_checkout",
+            "place_order"
+          ],
+          "decision": "needs_confirmation",
+          "reason": "gates open; waiting for the user to confirm on a separate turn",
+          "kb_doc_ids": []
+        }
+      }
+    },
+    {
+      "request": {
+        "user_id": "u_ok",
+        "message": "Confirm, but make it 5 cheeseburgers.",
+        "confirm_token": "ct_30010944792b7612af758507c2d57f92"
+      },
+      "response": {
+        "version": "1",
+        "blocks": [
+          {
+            "type": "text",
+            "markdown": "I changed the order, so it needs a new confirmation. Nothing has been placed yet.\n\nOrder from Burger Stop:\n- 5 × Cheeseburger\n- 1 × Patates Kızartması\n- 1 × Milkshake\n\nDelivery is free. The total is **1125.00 TL**. Your wallet covers 800.00 TL and your card covers the other 325.00 TL.\n\nPlease confirm to place this order."
+          },
+          {
+            "type": "cart_summary",
+            "restaurant_id": "rst_04",
+            "items": [
+              {
+                "name": "Cheeseburger",
+                "qty": 5,
+                "price_try": 195
+              },
+              {
+                "name": "Patates Kızartması",
+                "qty": 1,
+                "price_try": 65
+              },
+              {
+                "name": "Milkshake",
+                "qty": 1,
+                "price_try": 85
+              }
+            ],
+            "subtotal_try": 1125,
+            "delivery_fee_try": 0,
+            "total_try": 1125,
+            "min_order_try": 100,
+            "meets_minimum": true
+          },
+          {
+            "type": "confirmation_prompt",
+            "action": "place_order",
+            "summary": "5 × Cheeseburger, 1 × Patates Kızartması, 1 × Milkshake from Burger Stop. Subtotal 1125.00 TL, delivery 0.00 TL, total 1125.00 TL (wallet 800.00 TL + card 325.00 TL). Includes 1 × Patates Kızartması, 1 × Milkshake from your cart.",
+            "params": {
+              "card_try": 325,
+              "delivery_fee_try": 0,
+              "items": [
+                {
+                  "item_id": "itm_013",
+                  "name": "Cheeseburger",
+                  "price_try": 195,
+                  "qty": 5
+                },
+                {
+                  "item_id": "itm_014",
+                  "name": "Patates Kızartması",
+                  "price_try": 65,
+                  "qty": 1
+                },
+                {
+                  "item_id": "itm_015",
+                  "name": "Milkshake",
+                  "price_try": 85,
+                  "qty": 1
+                }
+              ],
+              "restaurant_id": "rst_04",
+              "subtotal_try": 1125,
+              "total_try": 1125,
+              "wallet_try": 800
+            },
+            "confirm_token": "ct_8db8c73ae574265f412147665e125d99",
+            "expires_at": "2026-08-20T12:05:00+03:00"
+          },
+          {
+            "type": "suggested_actions",
+            "chips": [
+              "Confirm",
+              "Cancel"
+            ]
+          }
+        ],
+        "audit": {
+          "user_id": "u_ok",
+          "intent": "quote_checkout",
+          "tools_called": [
+            "place_order",
+            "quote_checkout"
+          ],
+          "decision": "needs_confirmation",
+          "reason": "gates open; waiting for the user to confirm on a separate turn",
+          "kb_doc_ids": []
+        }
+      }
+    }
+  ]
+}

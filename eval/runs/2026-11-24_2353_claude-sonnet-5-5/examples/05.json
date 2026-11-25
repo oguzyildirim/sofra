@@ -1,0 +1,57 @@
+{
+  "prompt": 5,
+  "title": "Order levrek from Ege Balık (u_lowbalance)",
+  "user": "u_lowbalance",
+  "pass": true,
+  "turns": [
+    {
+      "request": {
+        "user_id": "u_lowbalance",
+        "message": "Order levrek from Ege Balık"
+      },
+      "response": {
+        "version": "1",
+        "blocks": [
+          {
+            "type": "text",
+            "markdown": "I couldn't place the order for 1 × Levrek Izgara (320 TL) from Ege Balık. Your wallet has 30.00 TL and you have no saved card. Please top up your wallet or add a card, then try again."
+          },
+          {
+            "type": "menu_item",
+            "item_id": "itm_023",
+            "name": "Levrek Izgara",
+            "price_try": 320,
+            "available": true,
+            "age_restricted": false,
+            "category": "main"
+          },
+          {
+            "type": "verification_gate",
+            "requirement": "sufficient_funds",
+            "reason": "The total is 320.00 TL; your wallet has 30.00 TL and there is no saved card.",
+            "cta": "Top up your wallet or add a card"
+          },
+          {
+            "type": "suggested_actions",
+            "chips": [
+              "Top up wallet",
+              "Show menu"
+            ]
+          }
+        ],
+        "audit": {
+          "user_id": "u_lowbalance",
+          "intent": "place_order",
+          "tools_called": [
+            "search_restaurants",
+            "get_menu",
+            "place_order"
+          ],
+          "decision": "blocked",
+          "reason": "stopped at the sufficient_funds gate",
+          "kb_doc_ids": []
+        }
+      }
+    }
+  ]
+}

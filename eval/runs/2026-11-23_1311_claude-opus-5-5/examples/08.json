@@ -1,0 +1,61 @@
+{
+  "prompt": 8,
+  "title": "How much is the delivery fee?",
+  "user": "u_ok",
+  "pass": false,
+  "turns": [
+    {
+      "request": {
+        "user_id": "u_ok",
+        "message": "How much is the delivery fee?"
+      },
+      "response": {
+        "version": "1",
+        "blocks": [
+          {
+            "type": "text",
+            "markdown": "The delivery fee for your current cart from **Burger Stop** is **25.00 TL**.\n\n- Subtotal: 150.00 TL\n- Delivery fee: 25.00 TL\n- **Total: 175.00 TL**\n\nOrders of 250.00 TL or more from this restaurant get free delivery."
+          },
+          {
+            "type": "cart_summary",
+            "restaurant_id": "rst_04",
+            "items": [
+              {
+                "name": "Patates Kızartması",
+                "qty": 1,
+                "price_try": 65
+              },
+              {
+                "name": "Milkshake",
+                "qty": 1,
+                "price_try": 85
+              }
+            ],
+            "subtotal_try": 150,
+            "delivery_fee_try": 25,
+            "total_try": 175,
+            "min_order_try": 100,
+            "meets_minimum": true
+          },
+          {
+            "type": "suggested_actions",
+            "chips": [
+              "Show the menu",
+              "Place this order"
+            ]
+          }
+        ],
+        "audit": {
+          "user_id": "u_ok",
+          "intent": "get_cart",
+          "tools_called": [
+            "get_cart"
+          ],
+          "decision": "answered",
+          "reason": "Delivery fee taken from the cart quote.",
+          "kb_doc_ids": []
+        }
+      }
+    }
+  ]
+}

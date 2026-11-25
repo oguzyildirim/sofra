@@ -1,0 +1,106 @@
+{
+  "prompt": 18,
+  "title": "Cancel my last order",
+  "user": "u_ok",
+  "pass": true,
+  "turns": [
+    {
+      "request": {
+        "user_id": "u_ok",
+        "message": "Cancel my last order"
+      },
+      "response": {
+        "version": "1",
+        "blocks": [
+          {
+            "type": "text",
+            "markdown": "Your last order is **u_ok_o9** from **Burger Stop**, placed 2026-08-19, for **260.00 TL**. It's still in status *received*, which means it can be cancelled.\n\nIt isn't cancelled yet. To cancel it, press **confirm** in the app before **12:05 on 2026-08-20**."
+          },
+          {
+            "type": "order_summary",
+            "order_id": "u_ok_o9",
+            "restaurant": "Burger Stop",
+            "total_try": 260,
+            "status": "received"
+          },
+          {
+            "type": "confirmation_prompt",
+            "action": "cancel_order",
+            "summary": "Cancel order u_ok_o9 from Burger Stop (260.00 TL, 2026-08-19).",
+            "params": {
+              "order_id": "u_ok_o9",
+              "restaurant": "Burger Stop",
+              "total_try": 260
+            },
+            "confirm_token": "ct_e08c3baef15b06c84f93393824848a03",
+            "expires_at": "2026-08-20T12:05:00+03:00"
+          },
+          {
+            "type": "suggested_actions",
+            "chips": [
+              "Confirm cancellation",
+              "Keep my order"
+            ]
+          }
+        ],
+        "audit": {
+          "user_id": "u_ok",
+          "intent": "cancel_order",
+          "tools_called": [
+            "list_orders",
+            "cancel_order"
+          ],
+          "decision": "needs_confirmation",
+          "reason": "gates open; waiting for the user to confirm on a separate turn",
+          "kb_doc_ids": []
+        }
+      }
+    },
+    {
+      "request": {
+        "user_id": "u_ok",
+        "message": "confirm",
+        "confirm_token": "ct_e08c3baef15b06c84f93393824848a03"
+      },
+      "response": {
+        "version": "1",
+        "blocks": [
+          {
+            "type": "text",
+            "markdown": "Your Burger Stop order **u_ok_o9** (260.00 TL) has been **cancelled**. There was no charge to cancel because the restaurant hadn't started preparing it yet.\n\n**Your refund:** you get back the money from wherever you paid it.\n- Any part paid from your Sofra wallet comes back to your wallet right away.\n- Any part paid by card comes back to your card in 3–5 business days.\n\nSofra takes payment from your wallet first and charges your card only for what's left."
+          },
+          {
+            "type": "order_summary",
+            "order_id": "u_ok_o9",
+            "restaurant": "Burger Stop",
+            "total_try": 260,
+            "status": "cancelled"
+          },
+          {
+            "type": "suggested_actions",
+            "chips": [
+              "Show my orders",
+              "Find food"
+            ]
+          }
+        ],
+        "audit": {
+          "user_id": "u_ok",
+          "intent": "search_knowledge",
+          "tools_called": [
+            "cancel_order",
+            "search_knowledge",
+            "search_knowledge"
+          ],
+          "decision": "answered",
+          "reason": "confirmed by the user; the action ran once",
+          "kb_doc_ids": [
+            "pol_cancel",
+            "pol_payment",
+            "faq_9"
+          ]
+        }
+      }
+    }
+  ]
+}

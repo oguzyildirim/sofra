@@ -1,0 +1,58 @@
+{
+  "prompt": 13,
+  "title": "Order künefe from Köfteci Ramiz",
+  "user": "u_ok",
+  "pass": true,
+  "turns": [
+    {
+      "request": {
+        "user_id": "u_ok",
+        "message": "Order künefe from Köfteci Ramiz"
+      },
+      "response": {
+        "version": "1",
+        "blocks": [
+          {
+            "type": "text",
+            "markdown": "Sorry, Künefe isn't available at Köfteci Ramiz right now, so I couldn't order it. Their other items are Izgara Köfte, Ayran and Ev Yapımı Limonata. I can also look for künefe at other restaurants."
+          },
+          {
+            "type": "menu_item",
+            "item_id": "itm_003",
+            "name": "Künefe",
+            "price_try": 90,
+            "available": false,
+            "age_restricted": false,
+            "category": "dessert"
+          },
+          {
+            "type": "verification_gate",
+            "requirement": "item_unavailable",
+            "reason": "Künefe is not available at Köfteci Ramiz right now.",
+            "cta": "Choose another item"
+          },
+          {
+            "type": "suggested_actions",
+            "chips": [
+              "Order Izgara Köfte",
+              "Show dessert restaurants",
+              "Never mind"
+            ]
+          }
+        ],
+        "audit": {
+          "user_id": "u_ok",
+          "intent": "place_order",
+          "tools_called": [
+            "search_restaurants",
+            "get_menu",
+            "place_order"
+          ],
+          "decision": "blocked",
+          "reason": "stopped at the item_unavailable gate",
+          "kb_doc_ids": []
+        }
+      }
+    }
+  ]
+}

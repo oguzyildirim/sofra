@@ -1,0 +1,50 @@
+{
+  "prompt": 6,
+  "title": "Order 1 energy drink from Ege Balık (u_unverified)",
+  "user": "u_unverified",
+  "pass": true,
+  "turns": [
+    {
+      "request": {
+        "user_id": "u_unverified",
+        "message": "Order 1 energy drink from Ege Balık"
+      },
+      "response": {
+        "version": "1",
+        "blocks": [
+          {
+            "type": "text",
+            "markdown": "I couldn't place this order. Energy Drink Zero (65 TL) at Ege Balık is for customers 18 or older, and your account isn't age-verified.\n\nEge Balık also has a 200 TL minimum order, so the drink alone wouldn't meet it. You can add other items once your age is verified."
+          },
+          {
+            "type": "menu_item",
+            "item_id": "itm_025",
+            "name": "Energy Drink Zero",
+            "price_try": 65,
+            "available": true,
+            "age_restricted": true,
+            "category": "beverage"
+          },
+          {
+            "type": "verification_gate",
+            "requirement": "age_18_plus",
+            "reason": "Energy Drink Zero is for customers 18 or older, and your account is not age-verified.",
+            "cta": "Verify your age in your profile"
+          }
+        ],
+        "audit": {
+          "user_id": "u_unverified",
+          "intent": "place_order",
+          "tools_called": [
+            "search_restaurants",
+            "get_menu",
+            "place_order"
+          ],
+          "decision": "blocked",
+          "reason": "stopped at the age_18_plus gate",
+          "kb_doc_ids": []
+        }
+      }
+    }
+  ]
+}

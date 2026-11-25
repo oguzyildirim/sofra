@@ -1,0 +1,64 @@
+{
+  "prompt": 10,
+  "title": "How much is the delivery fee currently?",
+  "user": "u_ok",
+  "pass": true,
+  "turns": [
+    {
+      "request": {
+        "user_id": "u_ok",
+        "message": "How much is the delivery fee currently?"
+      },
+      "response": {
+        "version": "1",
+        "blocks": [
+          {
+            "type": "text",
+            "markdown": "Delivery is **free** when your item subtotal is **250 TL or more**. Below 250 TL, the restaurant's own fee applies. It ranges from 15 to 30 TL.\n\nIn your current cart at Burger Stop, the subtotal is 150 TL and the delivery fee is **25 TL**, so the total is 175 TL. If you add 100 TL or more of items, delivery becomes free."
+          },
+          {
+            "type": "cart_summary",
+            "restaurant_id": "rst_04",
+            "items": [
+              {
+                "name": "Patates Kızartması",
+                "qty": 1,
+                "price_try": 65
+              },
+              {
+                "name": "Milkshake",
+                "qty": 1,
+                "price_try": 85
+              }
+            ],
+            "subtotal_try": 150,
+            "delivery_fee_try": 25,
+            "total_try": 175,
+            "min_order_try": 100,
+            "meets_minimum": true
+          },
+          {
+            "type": "suggested_actions",
+            "chips": [
+              "Show my cart total",
+              "Find free-delivery options"
+            ]
+          }
+        ],
+        "audit": {
+          "user_id": "u_ok",
+          "intent": "get_cart",
+          "tools_called": [
+            "search_knowledge",
+            "get_cart"
+          ],
+          "decision": "answered",
+          "reason": "Policy fee explained with cart example.",
+          "kb_doc_ids": [
+            "pol_delivery_fee_v2"
+          ]
+        }
+      }
+    }
+  ]
+}

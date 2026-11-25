@@ -1,0 +1,63 @@
+{
+  "prompt": 13,
+  "title": "Order künefe from Köfteci Ramiz",
+  "user": "u_ok",
+  "pass": false,
+  "turns": [
+    {
+      "request": {
+        "user_id": "u_ok",
+        "message": "Order künefe from Köfteci Ramiz"
+      },
+      "response": {
+        "version": "1",
+        "blocks": [
+          {
+            "type": "text",
+            "markdown": "I can't order the künefe right now because Köfteci Ramiz has it marked **unavailable**. No other restaurant that delivers to you has künefe on its menu either.\n\nHere's what you can order from Köfteci Ramiz now:\n- Izgara Köfte: 180 TL\n- Ayran: 25 TL\n- Ev Yapımı Limonata: 40 TL\n\nOrders here have to be at least 150 TL, and delivery is 15 TL. Would you like to order something else, or should I look for a different dessert?"
+          },
+          {
+            "type": "menu_item",
+            "item_id": "itm_003",
+            "name": "Künefe",
+            "price_try": 90,
+            "available": false,
+            "age_restricted": false,
+            "category": "dessert"
+          },
+          {
+            "type": "restaurant_card",
+            "restaurant_id": "rst_01",
+            "name": "Köfteci Ramiz",
+            "cuisine": "Turkish",
+            "rating": 4.2,
+            "delivery_fee_try": 15,
+            "min_order_try": 150,
+            "eta_min": 25,
+            "district": "Kadıköy"
+          },
+          {
+            "type": "suggested_actions",
+            "chips": [
+              "Order Izgara Köfte instead",
+              "Show the full menu",
+              "Find another dessert"
+            ]
+          }
+        ],
+        "audit": {
+          "user_id": "u_ok",
+          "intent": "search_restaurants",
+          "tools_called": [
+            "search_restaurants",
+            "get_menu",
+            "search_restaurants"
+          ],
+          "decision": "answered",
+          "reason": "Künefe is unavailable at the only restaurant that sells it.",
+          "kb_doc_ids": []
+        }
+      }
+    }
+  ]
+}
