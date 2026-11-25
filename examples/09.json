@@ -14,13 +14,13 @@
         "blocks": [
           {
             "type": "text",
-            "markdown": "You need two things to buy an energy drink:\n\n1. **You must be 18 or older.**\n2. **You must have completed age verification** in your profile, under **Profile \u003e Age Verification**.\n\nYour account is **already age-verified**, so you can order one.\n\nWhen the order arrives, the courier will **check your ID**. If they can't confirm your age, they won't hand over the energy drink and you'll get its cost back."
+            "markdown": "Energy drinks are age-restricted. To buy one you need:\n\n1. **To be 18 or older.**\n2. **A completed age verification.** You do this under **Profile \u003e Age Verification**.\n3. **Your ID when the order arrives.** The courier checks it. If your age can't be verified then, the courier keeps the drink and refunds what you paid for it.\n\nYour account shows you've already finished age verification, so just have your ID ready when the courier arrives."
           },
           {
             "type": "suggested_actions",
             "chips": [
               "Find energy drinks near me",
-              "Show my cart"
+              "How does the ID check work?"
             ]
           }
         ],
@@ -32,7 +32,7 @@
             "get_user"
           ],
           "decision": "answered",
-          "reason": "Age-restricted item rules from the policy; user is already verified.",
+          "reason": "Answered from the age-restricted items policy and FAQ, and checked the user's verification status.",
           "kb_doc_ids": [
             "pol_age_restricted",
             "faq_14",

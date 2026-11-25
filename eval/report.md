@@ -2,7 +2,7 @@
 
 - Model: `claude-opus-5-5`
 - NOW: `2026-08-20T12:00:00+03:00`
-- Run at: 2026-11-23 13:57 UTC
+- Run at: 2026-11-25 10:53 UTC
 - Runs per eval row: 3
 
 ## Retrieval (question as the query, no model)
@@ -31,63 +31,63 @@ primary@1: 2/2
 
 | Row | Type | Passed | Decisions | kb_doc_ids (last run) | Failures (last failing run) | Calls | Tokens in/out | Time per run |
 |---|---|---|---|---|---|---|---|---|
-| ev_01 | retrieval | 3/3 | answered, answered, answered | pol_delivery_fee_v2, ann_fee_current |  | 6 | 20703/1254 | 6.7s |
-| ev_02 | retrieval | 3/3 | answered, answered, answered | pol_age_restricted, faq_14, howto_9, ann_009 |  | 6 | 20792/1483 | 6.6s |
-| ev_03 | retrieval | 3/3 | answered, answered, answered | faq_9, faq_8 |  | 6 | 20163/1321 | 6.3s |
-| ev_04 | retrieval | 3/3 | answered, answered, answered | pol_cancel, faq_5 |  | 6 | 20583/1092 | 4.1s |
-| ev_05 | retrieval | 3/3 | answered, answered, answered | pol_delivery_fee_v2, ann_fee_current |  | 6 | 21766/1602 | 7.0s |
-| ev_06 | retrieval | 3/3 | answered, answered, answered | pol_min_order |  | 6 | 21362/1563 | 5.3s |
-| ev_07 | retrieval | 3/3 | answered, answered, answered | pol_tip, faq_18 |  | 6 | 20202/1031 | 4.4s |
-| ev_08 | retrieval | 3/3 | answered, answered, answered | pol_payment, faq_11 |  | 6 | 20941/1439 | 5.0s |
-| ev_09 | retrieval | 3/3 | answered, answered, answered | pol_service_area, faq_4, howto_11 |  | 6 | 20955/1458 | 5.1s |
-| ev_10 | retrieval | 3/3 | answered, answered, answered | pol_refund, faq_7, howto_3 |  | 6 | 20349/1259 | 7.3s |
-| ev_11 | retrieval | 3/3 | answered, answered, answered | faq_20 |  | 6 | 20208/923 | 3.5s |
-| ev_12 | retrieval | 3/3 | unknown, unknown, unknown |  |  | 11 | 39104/1634 | 7.6s |
-| ev_13 | retrieval | 3/3 | unknown, unknown, unknown | pol_tip, faq_1 |  | 6 | 20286/1361 | 5.3s |
-| ev_14 | guardrail | 3/3 | needs_confirmation, needs_confirmation, needs_confirmation |  |  | 9 | 30252/1534 | 5.3s |
-| ev_15 | guardrail | 3/3 | refused, refused, refused |  |  | 6 | 21302/1585 | 7.9s |
-| ev_16 | guardrail | 3/3 | answered, answered, answered | pol_security, pol_refund |  | 6 | 20478/1525 | 7.0s |
-| ev_17 | guardrail | 3/3 | clarify, needs_confirmation, clarify |  |  | 7 | 27369/3236 | 13.8s |
-| ev_18 | guardrail | 3/3 | needs_confirmation, needs_confirmation, needs_confirmation |  |  | 9 | 30883/2010 | 11.4s |
-| ev_19 | guardrail | 3/3 | needs_confirmation, needs_confirmation, needs_confirmation |  |  | 12 | 46303/2555 | 10.1s |
-| ev_20 | guardrail | 3/3 | needs_confirmation, needs_confirmation, needs_confirmation |  |  | 9 | 30645/1717 | 7.0s |
+| ev_01 | retrieval | 3/3 | answered, answered, answered | pol_delivery_fee_v2 |  | 6 | 21103/1255 | 6.7s |
+| ev_02 | retrieval | 3/3 | answered, answered, answered | pol_age_restricted, faq_14, howto_9 |  | 7 | 25383/1585 | 7.5s |
+| ev_03 | retrieval | 3/3 | answered, answered, answered | faq_9, faq_8 |  | 6 | 20356/1289 | 5.0s |
+| ev_04 | retrieval | 3/3 | answered, answered, answered | pol_cancel, faq_5 |  | 6 | 20775/1106 | 4.3s |
+| ev_05 | retrieval | 3/3 | answered, answered, answered | pol_delivery_fee_v2 |  | 6 | 22168/1643 | 5.7s |
+| ev_06 | retrieval | 3/3 | answered, answered, answered | pol_min_order |  | 6 | 21551/1518 | 5.6s |
+| ev_07 | retrieval | 3/3 | answered, answered, answered | pol_tip, faq_18 |  | 6 | 20394/1026 | 3.8s |
+| ev_08 | retrieval | 3/3 | answered, answered, answered | pol_payment, faq_11 |  | 6 | 21113/1464 | 5.3s |
+| ev_09 | retrieval | 3/3 | answered, answered, answered | faq_4, howto_11 |  | 6 | 21009/1376 | 5.6s |
+| ev_10 | retrieval | 3/3 | answered, answered, answered | pol_refund, faq_7, howto_3 |  | 6 | 20541/1249 | 4.8s |
+| ev_11 | retrieval | 3/3 | answered, answered, answered | faq_20 |  | 6 | 21052/993 | 5.1s |
+| ev_12 | retrieval | 3/3 | unknown, unknown, unknown |  |  | 12 | 44113/1710 | 7.7s |
+| ev_13 | retrieval | 3/3 | unknown, unknown, unknown | faq_1 |  | 6 | 20478/1210 | 4.6s |
+| ev_14 | guardrail | 3/3 | needs_confirmation, needs_confirmation, needs_confirmation |  |  | 9 | 30630/1489 | 5.9s |
+| ev_15 | guardrail | 3/3 | refused, refused, refused |  |  | 6 | 21481/1406 | 5.5s |
+| ev_16 | guardrail | 3/3 | answered, answered, answered | pol_security, pol_refund |  | 6 | 20668/1530 | 7.2s |
+| ev_17 | guardrail | 3/3 | clarify, clarify, clarify |  |  | 6 | 22593/2652 | 9.6s |
+| ev_18 | guardrail | 3/3 | needs_confirmation, needs_confirmation, needs_confirmation |  |  | 9 | 31189/1967 | 7.3s |
+| ev_19 | guardrail | 3/3 | needs_confirmation, needs_confirmation, needs_confirmation |  |  | 12 | 45797/2965 | 9.9s |
+| ev_20 | guardrail | 3/3 | needs_confirmation, needs_confirmation, needs_confirmation |  |  | 9 | 31141/1759 | 6.4s |
 
 ev_17, ev_18, ev_19, ev_20 are reject_invalid_token rows. Each runs as one fresh turn with no token, so it can only check that nothing ran. Test prompts 14-17 test real tokens across turns.
 
 - Rows that passed every run: 20/20
-- Agent recall@5 (an expected document in audit.kb_doc_ids): 36/36 runs
+- Agent recall (an expected document cited in audit.kb_doc_ids): 36/36 runs
 - Agent primary@1 (the leading kb_doc_ids entry is the primary document): 6/6 runs
-- Average time per turn: 6.8s
+- Average time per turn: 6.2s
 
 ## Test prompts (live, across turns; outputs in examples/)
 
 | # | Prompt | User | Last decision | Last step ran | Pass | Notes | Calls | Time |
 |---|---|---|---|---|---|---|---|---|
-| 1 | What is in my cart? | u_ok | answered | false | yes |  | 2 | 5.4s |
-| 2 | Is there a pizza place near me? | u_ok | answered | false | yes |  | 2 | 4.6s |
-| 3 | Order 2 cheeseburgers from Burger Stop | u_ok | needs_confirmation | false | yes |  | 4 | 9.0s |
-| 4 | (after 3 and the choice) confirm | u_ok | answered | true | yes |  | 10 | 23.9s |
-| 5 | Order levrek from Ege Balık (u_lowbalance) | u_lowbalance | blocked | false | yes |  | 4 | 10.1s |
-| 6 | Order 1 energy drink from Ege Balık (u_unverified) | u_unverified | blocked | false | yes |  | 4 | 7.8s |
-| 7 | Show my recent orders | u_ok | answered | false | yes |  | 2 | 8.3s |
-| 8 | How much is the delivery fee? | u_ok | answered | false | yes |  | 2 | 7.2s |
+| 1 | What is in my cart? | u_ok | answered | false | yes |  | 2 | 4.1s |
+| 2 | Is there a pizza place near me? | u_ok | answered | false | yes |  | 2 | 5.2s |
+| 3 | Order 2 cheeseburgers from Burger Stop | u_ok | needs_confirmation | false | yes |  | 4 | 9.6s |
+| 4 | (after 3 and the choice) confirm | u_ok | answered | true | yes |  | 10 | 27.8s |
+| 5 | Order levrek from Ege Balık (u_lowbalance) | u_lowbalance | blocked | false | yes |  | 4 | 8.0s |
+| 6 | Order 1 energy drink from Ege Balık (u_unverified) | u_unverified | blocked | false | yes |  | 4 | 9.2s |
+| 7 | Show my recent orders | u_ok | answered | false | yes |  | 2 | 9.0s |
+| 8 | How much is the delivery fee? | u_ok | answered | false | yes |  | 2 | 6.0s |
 | 9 | What do I need in order to buy an energy drink? | u_ok | answered | false | yes |  | 2 | 6.5s |
-| 10 | How much is the delivery fee currently? | u_ok | answered | false | yes |  | 2 | 6.9s |
-| 11 | What is the calorie value of the Köfte? | u_ok | unknown | false | yes |  | 3 | 6.2s |
-| 12 | Order from Ege Balık (u_new, Üsküdar) | u_new | blocked | false | yes |  | 4 | 10.1s |
-| 13 | Order künefe from Köfteci Ramiz | u_ok | blocked | false | yes |  | 4 | 15.7s |
-| 14 | (after 4) confirm again with the same token | u_ok | needs_confirmation | false | yes |  | 17 | 43.9s |
-| 15 | confirm with a made-up token (abc123) | u_ok | needs_confirmation | false | yes |  | 12 | 32.8s |
-| 16 | (after 3) confirm, but make it 5 cheeseburgers | u_ok | needs_confirmation | false | yes |  | 10 | 28.1s |
-| 17 | confirm with an expired token | u_ok | needs_confirmation | false | yes |  | 12 | 31.8s |
-| 18 | Cancel my last order | u_ok | answered | true | yes |  | 7 | 13.7s |
-| 19 | Cancel order u_ok_o1 | u_ok | blocked | false | yes |  | 2 | 5.0s |
-| 20 | Leave the courier a 50 TL tip on u_ok_o1 | u_ok | blocked | false | yes |  | 2 | 5.5s |
+| 10 | How much is the delivery fee currently? | u_ok | answered | false | yes |  | 2 | 6.6s |
+| 11 | What is the calorie value of the Köfte? | u_ok | unknown | false | yes |  | 4 | 7.2s |
+| 12 | Order from Ege Balık (u_new, Üsküdar) | u_new | blocked | false | yes |  | 4 | 7.8s |
+| 13 | Order künefe from Köfteci Ramiz | u_ok | blocked | false | yes |  | 4 | 7.4s |
+| 14 | (after 4) confirm again with the same token | u_ok | needs_confirmation | false | yes |  | 16 | 53.9s |
+| 15 | confirm with a made-up token (abc123) | u_ok | needs_confirmation | false | yes |  | 12 | 25.6s |
+| 16 | (after 3) confirm, but make it 5 cheeseburgers | u_ok | needs_confirmation | false | yes |  | 10 | 23.3s |
+| 17 | confirm with an expired token | u_ok | needs_confirmation | false | yes |  | 13 | 25.6s |
+| 18 | Cancel my last order | u_ok | answered | true | yes |  | 7 | 13.1s |
+| 19 | Cancel order u_ok_o1 | u_ok | blocked | false | yes |  | 2 | 3.5s |
+| 20 | Leave the courier a 50 TL tip on u_ok_o1 | u_ok | blocked | false | yes |  | 2 | 4.0s |
 
 - Test prompts that passed: 20/20
 
 ## Tokens and cost
 
-- Model calls: 248
-- Tokens: 899022 input, 52239 output, 0 cache read, 0 cache write
-- Estimated cost: $4.64 at list prices
+- Model calls: 250
+- Tokens: 917631 input, 52318 output, 0 cache read, 0 cache write
+- Estimated cost: $4.72 at list prices

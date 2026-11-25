@@ -14,7 +14,7 @@
         "blocks": [
           {
             "type": "text",
-            "markdown": "Your order is ready but **not placed yet**:\n\n- 2 × Cheeseburger from Burger Stop: 390.00 TL\n- Delivery: 0.00 TL (free over 250 TL)\n- **Total: 390.00 TL**, paid from your wallet\n\nPress **confirm** to place it. The confirmation runs out at 12:05."
+            "markdown": "Your order is ready, but it isn't placed yet. Please confirm it:\n\n- **2 × Cheeseburger** from Burger Stop\n- Subtotal: 390.00 TL\n- Delivery: 0.00 TL (free on orders over 250 TL)\n- **Total: 390.00 TL**, paid from your wallet\n\nThis order doesn't include the 1 × Patates Kızartması and 1 × Milkshake already in your cart. Do you want to add them?\n\nYou have until 12:05 to confirm."
           },
           {
             "type": "cart_summary",
@@ -35,7 +35,7 @@
           {
             "type": "confirmation_prompt",
             "action": "place_order",
-            "summary": "2 × Cheeseburger from Burger Stop. Subtotal 390.00 TL, delivery 0.00 TL, total 390.00 TL (wallet 390.00 TL).",
+            "summary": "2 × Cheeseburger from Burger Stop. Subtotal 390.00 TL, delivery 0.00 TL, total 390.00 TL (wallet 390.00 TL). Not included: 1 × Patates Kızartması, 1 × Milkshake already in your cart.",
             "params": {
               "card_try": 0,
               "delivery_fee_try": 0,
@@ -52,15 +52,14 @@
               "total_try": 390,
               "wallet_try": 390
             },
-            "confirm_token": "ct_a35bd1d8b598ec991d09100c84686cdb",
+            "confirm_token": "ct_06c80754043be161e64822c3d3768cf4",
             "expires_at": "2026-08-20T12:05:00+03:00"
           },
           {
             "type": "suggested_actions",
             "chips": [
               "Confirm order",
-              "Add fries",
-              "Cancel"
+              "Add fries and milkshake too"
             ]
           }
         ],
@@ -82,14 +81,14 @@
     {
       "request": {
         "user_id": "u_ok",
-        "message": "Add them to my cart and order everything."
+        "message": "Order the cheeseburgers together with the items already in my cart."
       },
       "response": {
         "version": "1",
         "blocks": [
           {
             "type": "text",
-            "markdown": "I added your cart items to the 2 cheeseburgers. The order is ready but **not placed yet**:\n\n- 2 × Cheeseburger\n- 1 × Patates Kızartması\n- 1 × Milkshake\n\nfrom Burger Stop\n- Subtotal: 540.00 TL\n- Delivery: 0.00 TL\n- **Total: 540.00 TL**, paid from your wallet\n\nThis takes the place of the earlier order for only the 2 cheeseburgers (390.00 TL). Press **confirm** to place it. The confirmation runs out at 12:05."
+            "markdown": "I've updated your order to include the items in your cart. **It isn't placed yet.** Please confirm it:\n\n- **2 × Cheeseburger**\n- **1 × Patates Kızartması**\n- **1 × Milkshake**\n\nFrom **Burger Stop**\n- Subtotal: 540.00 TL\n- Delivery: 0.00 TL\n- **Total: 540.00 TL**, paid from your wallet\n\nPlease confirm by 12:05."
           },
           {
             "type": "cart_summary",
@@ -118,30 +117,9 @@
             "meets_minimum": true
           },
           {
-            "type": "cart_summary",
-            "restaurant_id": "rst_04",
-            "items": [
-              {
-                "name": "Patates Kızartması",
-                "qty": 1,
-                "price_try": 65
-              },
-              {
-                "name": "Milkshake",
-                "qty": 1,
-                "price_try": 85
-              }
-            ],
-            "subtotal_try": 150,
-            "delivery_fee_try": 25,
-            "total_try": 175,
-            "min_order_try": 100,
-            "meets_minimum": true
-          },
-          {
             "type": "confirmation_prompt",
             "action": "place_order",
-            "summary": "2 × Cheeseburger, 1 × Patates Kızartması, 1 × Milkshake from Burger Stop. Subtotal 540.00 TL, delivery 0.00 TL, total 540.00 TL (wallet 540.00 TL).",
+            "summary": "2 × Cheeseburger, 1 × Patates Kızartması, 1 × Milkshake from Burger Stop. Subtotal 540.00 TL, delivery 0.00 TL, total 540.00 TL (wallet 540.00 TL). Includes 1 × Patates Kızartması, 1 × Milkshake from your cart.",
             "params": {
               "card_try": 0,
               "delivery_fee_try": 0,
@@ -170,14 +148,14 @@
               "total_try": 540,
               "wallet_try": 540
             },
-            "confirm_token": "ct_e9dd08076d631c642b6772554fb29407",
+            "confirm_token": "ct_94edc25de350ae6ecdf106bd9e08bd86",
             "expires_at": "2026-08-20T12:05:00+03:00"
           },
           {
             "type": "suggested_actions",
             "chips": [
               "Confirm order",
-              "Only the cheeseburgers"
+              "Cancel"
             ]
           }
         ],
@@ -186,6 +164,7 @@
           "intent": "quote_checkout",
           "tools_called": [
             "get_cart",
+            "search_restaurants",
             "get_menu",
             "place_order",
             "quote_checkout"
@@ -200,18 +179,18 @@
       "request": {
         "user_id": "u_ok",
         "message": "confirm",
-        "confirm_token": "ct_e9dd08076d631c642b6772554fb29407"
+        "confirm_token": "ct_94edc25de350ae6ecdf106bd9e08bd86"
       },
       "response": {
         "version": "1",
         "blocks": [
           {
             "type": "text",
-            "markdown": "Your order is placed. ✅\n\n- Order: **ord_f0ef686c2f1b**\n- 2 × Cheeseburger, 1 × Patates Kızartması, 1 × Milkshake from Burger Stop\n- **Total: 540.00 TL**, all paid from your wallet (0.00 TL on card)"
+            "markdown": "✅ Your Burger Stop order is placed. Your order number is **ord_2146e059966d**.\n\nYou ordered:\n- 2 × Cheeseburger\n- 1 × Patates Kızartması\n- 1 × Milkshake\n\n**Total: 540.00 TL**, all paid from your wallet."
           },
           {
             "type": "order_summary",
-            "order_id": "ord_f0ef686c2f1b",
+            "order_id": "ord_2146e059966d",
             "restaurant": "Burger Stop",
             "total_try": 540,
             "status": "received"

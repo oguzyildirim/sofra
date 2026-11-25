@@ -14,7 +14,7 @@
         "blocks": [
           {
             "type": "text",
-            "markdown": "I couldn't add the 50 TL tip to order **u_ok_o1**. The order was delivered on 2026-07-10, and you can only tip up to 7 days after delivery. That window has closed, so you weren't charged anything."
+            "markdown": "I couldn't add the 50 TL tip to order **u_ok_o1**. It was delivered on 2026-07-10, and you can only tip for 7 days after delivery. No money was charged."
           },
           {
             "type": "verification_gate",
@@ -26,7 +26,7 @@
             "type": "suggested_actions",
             "chips": [
               "Show my orders",
-              "Find food"
+              "Tip a different order"
             ]
           }
         ],

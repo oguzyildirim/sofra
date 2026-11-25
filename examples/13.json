@@ -14,7 +14,7 @@
         "blocks": [
           {
             "type": "text",
-            "markdown": "I couldn't order the künefe because Köfteci Ramiz doesn't have it right now. Nothing was ordered.\n\nHere's what they do have: Izgara Köfte (180 TL), Ayran (25 TL) and Ev Yapımı Limonata (40 TL). The minimum order is 150 TL. I can also look for künefe at another restaurant that delivers to you."
+            "markdown": "I couldn't place the order because Köfteci Ramiz has **Künefe** (90 TL) listed as unavailable right now.\n\nHere's what you can order from them:\n- Izgara Köfte: 180 TL\n- Ayran: 25 TL\n- Ev Yapımı Limonata: 40 TL\n\nTheir minimum order is 150 TL. If you'd like, I can look for another restaurant that has künefe."
           },
           {
             "type": "restaurant_card",
@@ -74,7 +74,7 @@
             "chips": [
               "Order Izgara Köfte",
               "Find künefe elsewhere",
-              "Show dessert places"
+              "Show the full menu"
             ]
           }
         ],

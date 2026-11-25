@@ -14,7 +14,7 @@
         "blocks": [
           {
             "type": "text",
-            "markdown": "Your current cart from **Burger Stop** has a **25 TL** delivery fee. The total is **175 TL**: 150 TL for the items plus the 25 TL fee.\n\nHow Sofra's delivery fee works:\n- **Delivery is free** if your items add up to **250 TL or more**.\n- On smaller orders, the restaurant sets its own fee. It's usually between **15 and 30 TL**, and you'll see it on the order screen.\n\nYour items come to 150 TL, so you'd need **100 TL more** in items to get free delivery."
+            "markdown": "The delivery fee depends on your order:\n- **Item subtotal of 250 TL or more:** delivery is free.\n- **Item subtotal under 250 TL:** you pay the restaurant's own delivery fee. It's between 15 and 30 TL, depending on the restaurant, and you'll see it on the order screen.\n\n**Your cart at Burger Stop:** your items come to 150 TL, so there's a **25 TL** delivery fee. Your total is **175 TL**. Add 100 TL more in items and delivery will be free."
           },
           {
             "type": "cart_summary",
@@ -40,23 +40,22 @@
           {
             "type": "suggested_actions",
             "chips": [
-              "Show Burger Stop menu",
-              "Find other restaurants"
+              "Show restaurants near me",
+              "What is the minimum order?"
             ]
           }
         ],
         "audit": {
           "user_id": "u_ok",
-          "intent": "search_knowledge",
+          "intent": "get_cart",
           "tools_called": [
-            "get_cart",
-            "search_knowledge"
+            "search_knowledge",
+            "get_cart"
           ],
           "decision": "answered",
-          "reason": "Cart quote shows the current fee; policy explains the rule.",
+          "reason": "Answered from the current delivery fee policy and the user's cart quote.",
           "kb_doc_ids": [
-            "pol_delivery_fee_v2",
-            "ann_fee_current"
+            "pol_delivery_fee_v2"
           ]
         }
       }

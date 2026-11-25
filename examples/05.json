@@ -14,16 +14,7 @@
         "blocks": [
           {
             "type": "text",
-            "markdown": "I couldn't place your order for **1× Levrek Izgara** from Ege Balık. The total is **320.00 TL**, and delivery is free because the order is over 250 TL. Your wallet only has **30.00 TL**, and there's no saved card to pay the rest.\n\nTo order it, add money to your wallet or save a card first. Then ask me again."
-          },
-          {
-            "type": "menu_item",
-            "item_id": "itm_023",
-            "name": "Levrek Izgara",
-            "price_try": 320,
-            "available": true,
-            "age_restricted": false,
-            "category": "main"
+            "markdown": "I couldn't place this order. **Levrek Izgara** from Ege Balık costs **320.00 TL** in total, and delivery is free because the order is over 250 TL. But your wallet only has **30.00 TL**, and there's no saved card to pay the rest.\n\nTo order it, add money to your wallet or save a card, then try again."
           },
           {
             "type": "cart_summary",

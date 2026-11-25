@@ -14,7 +14,7 @@
         "blocks": [
           {
             "type": "text",
-            "markdown": "Your order is ready to confirm: **2 × Cheeseburger** from Burger Stop.\n\n- Subtotal: 390.00 TL\n- Delivery: 0.00 TL (free over 250 TL)\n- **Total: 390.00 TL**, paid from your wallet\n\nPress **confirm** to place it. It hasn't been placed yet."
+            "markdown": "Your order is ready for you to confirm. **It has not been placed yet.**\n\n**2 × Cheeseburger** from Burger Stop\n- Subtotal: 390.00 TL\n- Delivery: 0.00 TL. Delivery is free because your order is over 250 TL.\n- **Total: 390.00 TL**, paid from your wallet\n\nYour cart also has 1 × Patates Kızartması and 1 × Milkshake. They are **not** part of this order.\n\nTo place the order, press confirm."
           },
           {
             "type": "cart_summary",
@@ -33,9 +33,18 @@
             "meets_minimum": true
           },
           {
+            "type": "menu_item",
+            "item_id": "itm_013",
+            "name": "Cheeseburger",
+            "price_try": 195,
+            "available": true,
+            "age_restricted": false,
+            "category": "main"
+          },
+          {
             "type": "confirmation_prompt",
             "action": "place_order",
-            "summary": "2 × Cheeseburger from Burger Stop. Subtotal 390.00 TL, delivery 0.00 TL, total 390.00 TL (wallet 390.00 TL).",
+            "summary": "2 × Cheeseburger from Burger Stop. Subtotal 390.00 TL, delivery 0.00 TL, total 390.00 TL (wallet 390.00 TL). Not included: 1 × Patates Kızartması, 1 × Milkshake already in your cart.",
             "params": {
               "card_try": 0,
               "delivery_fee_try": 0,
@@ -52,14 +61,14 @@
               "total_try": 390,
               "wallet_try": 390
             },
-            "confirm_token": "ct_31a213e1e2332da85542a4c195a3615d",
+            "confirm_token": "ct_0f4d411a6c41620a30b902a65c7e91d2",
             "expires_at": "2026-08-20T12:05:00+03:00"
           },
           {
             "type": "suggested_actions",
             "chips": [
               "Confirm order",
-              "Add fries",
+              "Add fries too",
               "Cancel"
             ]
           }

@@ -14,7 +14,7 @@
         "blocks": [
           {
             "type": "text",
-            "markdown": "I can't tell you the calories for the **Izgara Köfte** at Köfteci Ramiz. The menu doesn't include calorie or nutrition information.\n\nWhat the menu does show: it costs **180 TL** and is available now. For calorie details, you could ask the restaurant directly."
+            "markdown": "I couldn't find the calorie count for the **Izgara Köfte** at Köfteci Ramiz. The menu only gives its price (180 TL) and shows it's available. I also checked Sofra's help articles, and they don't cover nutrition. You could ask the restaurant directly."
           },
           {
             "type": "menu_item",
@@ -29,19 +29,20 @@
             "type": "suggested_actions",
             "chips": [
               "Order Izgara Köfte",
-              "Show other restaurants"
+              "Show the full menu"
             ]
           }
         ],
         "audit": {
           "user_id": "u_ok",
-          "intent": "get_menu",
+          "intent": "search_knowledge",
           "tools_called": [
             "search_restaurants",
-            "get_menu"
+            "get_menu",
+            "search_knowledge"
           ],
           "decision": "unknown",
-          "reason": "Menu data has no calorie information.",
+          "reason": "Neither the menu nor the knowledge base includes calorie information.",
           "kb_doc_ids": []
         }
       }

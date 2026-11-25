@@ -14,7 +14,7 @@
         "blocks": [
           {
             "type": "text",
-            "markdown": "I couldn't place this order. **Energy Drink Zero** at Ege Balık is only for customers 18 or older, and your account isn't age-verified.\n\nThe order is also below Ege Balık's **200 TL minimum**. The quote shows a 65 TL subtotal and a 95 TL total with delivery."
+            "markdown": "I couldn't place this order. **Energy Drink Zero** at Ege Balık is only for customers 18 or older, and your account isn't age-verified.\n\nAlso, this order alone wouldn't reach Ege Balık's **200 TL minimum order**. The drink costs 65 TL, so the total with the 30 TL delivery fee would be 95 TL."
           },
           {
             "type": "menu_item",
@@ -50,8 +50,9 @@
           {
             "type": "suggested_actions",
             "chips": [
+              "How do I verify my age?",
               "Show Ege Balık menu",
-              "How do I verify my age?"
+              "Order Kalamar Tava instead"
             ]
           }
         ],

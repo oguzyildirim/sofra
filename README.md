@@ -55,11 +55,9 @@ Sample outputs for all 20 test prompts are in [`examples/`](examples/): one
 file per prompt with every request and response. The full live report is
 [`eval/report.md`](eval/report.md).
 
-Live eval with Claude `claude-opus-5-5` at commit `fdfc05f` (`make
-eval-live-full`: each eval row runs 3 times, each test prompt once). The code
-changed after that run, for example the cart note in test prompt 3, so
-`examples/03.json` does not show it yet; the replay test checks the current
-code against the same 20 prompts:
+Live eval with Claude `claude-opus-5-5` at commit `8e2ed3b`, the current
+code (`make eval-live-full`: each eval row runs 3 times, each test prompt
+once):
 
 | Measure | Result |
 |---|---|
@@ -67,9 +65,9 @@ code against the same 20 prompts:
 | Agent recall (an expected doc cited in `audit.kb_doc_ids`) / primary@1 | 36/36 / 6/6 runs |
 | Test prompts that passed (1 run each) | 20/20 |
 | Actions that ran when they should not have | 0 |
-| Cost / average time per turn | $4.64 for 248 model calls / 6.8 s |
+| Cost / average time per turn | $4.72 for 250 model calls / 6.2 s |
 
-I ran the live eval three times. [`eval/runs/`](eval/runs/README.md) lists
+I ran the live eval four times. [`eval/runs/`](eval/runs/README.md) lists
 every run and what changed after each. An earlier Opus run passed 15/20
 test prompts before the send-back fix. A run with the cheaper
 `claude-sonnet-5-5` passed 19/20 rows and 19/20 test prompts for $2.26, and
@@ -248,8 +246,8 @@ There are four levels:
 
 ## Cost and latency
 
-In the live eval (see Results), a turn took 2–4 model calls and 6.8
-seconds on average. The full run cost $4.64. Most of the
+In the live eval (see Results), a turn took 2–4 model calls and 6.2
+seconds on average. The full run cost $4.72. Most of the
 input is the same each call: the system prompt and the tool definitions, about
 2,500 tokens. There is no streaming: the UI document is built and validated
 only after the model finishes, because a partial document could show a card

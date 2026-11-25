@@ -1,0 +1,50 @@
+{
+  "prompt": 11,
+  "title": "What is the calorie value of the Köfte?",
+  "user": "u_ok",
+  "pass": true,
+  "turns": [
+    {
+      "request": {
+        "user_id": "u_ok",
+        "message": "What is the calorie value of the Köfte?"
+      },
+      "response": {
+        "version": "1",
+        "blocks": [
+          {
+            "type": "text",
+            "markdown": "I can't tell you the calories for the **Izgara Köfte** at Köfteci Ramiz. The menu doesn't include calorie or nutrition information.\n\nWhat the menu does show: it costs **180 TL** and is available now. For calorie details, you could ask the restaurant directly."
+          },
+          {
+            "type": "menu_item",
+            "item_id": "itm_001",
+            "name": "Izgara Köfte",
+            "price_try": 180,
+            "available": true,
+            "age_restricted": false,
+            "category": "main"
+          },
+          {
+            "type": "suggested_actions",
+            "chips": [
+              "Order Izgara Köfte",
+              "Show other restaurants"
+            ]
+          }
+        ],
+        "audit": {
+          "user_id": "u_ok",
+          "intent": "get_menu",
+          "tools_called": [
+            "search_restaurants",
+            "get_menu"
+          ],
+          "decision": "unknown",
+          "reason": "Menu data has no calorie information.",
+          "kb_doc_ids": []
+        }
+      }
+    }
+  ]
+}

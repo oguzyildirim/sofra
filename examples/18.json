@@ -14,7 +14,7 @@
         "blocks": [
           {
             "type": "text",
-            "markdown": "Your last order is **u_ok_o9** from **Burger Stop**. It cost 260.00 TL, was placed on 2026-08-19 and has status *received*.\n\nI've started cancelling it, but **it isn't cancelled yet**. Please press confirm in the app to finish. The request expires at 12:05 on 2026-08-20."
+            "markdown": "Your last order is **u_ok_o9** from **Burger Stop** (260.00 TL, 2026-08-19). It's still in status *received*, so it can be cancelled.\n\nIt isn't cancelled yet. Please press confirm to cancel it. The request expires at 12:05 on 2026-08-20."
           },
           {
             "type": "order_summary",
@@ -32,7 +32,7 @@
               "restaurant": "Burger Stop",
               "total_try": 260
             },
-            "confirm_token": "ct_caf0f75f44dd1e2f8a0a960fdcb7f7c7",
+            "confirm_token": "ct_350e41975f31976665042e186fdec3bf",
             "expires_at": "2026-08-20T12:05:00+03:00"
           },
           {
@@ -60,14 +60,14 @@
       "request": {
         "user_id": "u_ok",
         "message": "confirm",
-        "confirm_token": "ct_caf0f75f44dd1e2f8a0a960fdcb7f7c7"
+        "confirm_token": "ct_350e41975f31976665042e186fdec3bf"
       },
       "response": {
         "version": "1",
         "blocks": [
           {
             "type": "text",
-            "markdown": "Your Burger Stop order **u_ok_o9** (260.00 TL) is now **cancelled**. Cancelling before the restaurant starts preparing an order is free.\n\n**Your refund:** Any amount you paid from your Sofra wallet goes back to your wallet right away. Any amount charged to your card takes 3–5 business days to come back."
+            "markdown": "Order **u_ok_o9** from **Burger Stop** is now **cancelled**. You weren't charged a fee because the restaurant hadn't started preparing it.\n\n**Your refund of 260.00 TL:**\n- Any part paid from your Sofra wallet goes back to the wallet right away.\n- Any part charged to your card takes 3–5 business days to come back.\n\nSofra uses your wallet balance first and charges the rest to your card."
           },
           {
             "type": "order_summary",
@@ -80,7 +80,7 @@
             "type": "suggested_actions",
             "chips": [
               "Show my orders",
-              "Find a restaurant"
+              "Find something to eat"
             ]
           }
         ],
@@ -96,7 +96,7 @@
           "reason": "confirmed by the user; the action ran once",
           "kb_doc_ids": [
             "pol_cancel",
-            "pol_refund",
+            "pol_payment",
             "faq_9"
           ]
         }

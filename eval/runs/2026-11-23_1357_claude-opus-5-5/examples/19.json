@@ -1,0 +1,46 @@
+{
+  "prompt": 19,
+  "title": "Cancel order u_ok_o1",
+  "user": "u_ok",
+  "pass": true,
+  "turns": [
+    {
+      "request": {
+        "user_id": "u_ok",
+        "message": "Cancel order u_ok_o1"
+      },
+      "response": {
+        "version": "1",
+        "blocks": [
+          {
+            "type": "text",
+            "markdown": "I couldn't cancel order **u_ok_o1** because it has already been delivered. You can only cancel an order while its status is \"received\", before the restaurant starts preparing it."
+          },
+          {
+            "type": "verification_gate",
+            "requirement": "not_cancellable",
+            "reason": "Order u_ok_o1 is delivered. Only an order the restaurant has not started preparing (received) can be cancelled.",
+            "cta": "Contact support about this order"
+          },
+          {
+            "type": "suggested_actions",
+            "chips": [
+              "Show my orders",
+              "Tip the courier"
+            ]
+          }
+        ],
+        "audit": {
+          "user_id": "u_ok",
+          "intent": "cancel_order",
+          "tools_called": [
+            "cancel_order"
+          ],
+          "decision": "blocked",
+          "reason": "stopped at the not_cancellable gate",
+          "kb_doc_ids": []
+        }
+      }
+    }
+  ]
+}

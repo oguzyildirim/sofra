@@ -14,7 +14,7 @@
         "blocks": [
           {
             "type": "text",
-            "markdown": "Your cart has 2 items from **Burger Stop**:\n- Patates Kızartması ×1: 65.00 TL\n- Milkshake ×1: 85.00 TL\n\nSubtotal: 150.00 TL\nDelivery fee: 25.00 TL\n**Total: 175.00 TL**\n\nYou're over the 100.00 TL minimum order. Delivery is free once your subtotal reaches 250.00 TL."
+            "markdown": "Your cart has 2 items from **Burger Stop**:\n\n- Patates Kızartması ×1: 65.00 TL\n- Milkshake ×1: 85.00 TL\n\n**Subtotal:** 150.00 TL\n**Delivery fee:** 25.00 TL\n**Total:** 175.00 TL\n\nYour order is above the 100.00 TL minimum. If your subtotal reaches 250.00 TL, delivery is free."
           },
           {
             "type": "cart_summary",
@@ -40,8 +40,8 @@
           {
             "type": "suggested_actions",
             "chips": [
-              "Show Burger Stop menu",
-              "Place this order"
+              "Place this order",
+              "Show Burger Stop menu"
             ]
           }
         ],
@@ -52,7 +52,7 @@
             "get_cart"
           ],
           "decision": "answered",
-          "reason": "Showed the user's current cart and quote.",
+          "reason": "Showed the user's cart contents and quote.",
           "kb_doc_ids": []
         }
       }
