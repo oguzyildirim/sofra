@@ -68,7 +68,7 @@ func TestClarifyAndQuestionsAreNotSentBack(t *testing.T) {
 	t.Parallel()
 	for _, in := range []scripted.RespondInput{
 		{Markdown: "Add them to your cart, or order them alone?", Decision: "clarify", AsksFor: "order", Chips: []string{"Add to cart", "Order alone"}},
-		{Markdown: "Delivery is free from 250 TL.", Decision: "answered", AsksFor: "none"},
+		{Markdown: "I can't find this in the help pages.", Decision: "unknown", AsksFor: "none"},
 	} {
 		h := newHarness(t, scripted.Respond(in))
 		r := h.handle(t, "Order 2 cheeseburgers from Burger Stop")
@@ -234,9 +234,9 @@ func TestRespondRejectsHTML(t *testing.T) {
 		{Markdown: "<b>Free</b> delivery", Decision: "answered"},
 		{Markdown: "Pick one", Decision: "answered", Chips: []string{"<img src=x onerror=y>"}},
 	} {
-		h := newHarness(t, scripted.Respond(bad), scripted.Respond(scripted.RespondInput{Markdown: "Delivery is free from 250 TL < your total.", Decision: "answered"}))
+		h := newHarness(t, getUser, scripted.Respond(bad), scripted.Respond(scripted.RespondInput{Markdown: "Delivery is free from 250 TL < your total.", Decision: "answered"}))
 		r := h.handle(t, "hi")
-		res := h.model.Requests()[1].Messages
+		res := h.model.Requests()[2].Messages
 		if last := res[len(res)-1].ToolResults[0]; !last.IsError || !strings.Contains(last.Content, "HTML") {
 			t.Errorf("%q: respond was not sent back: %+v", bad.Markdown, last)
 		}
@@ -244,8 +244,8 @@ func TestRespondRejectsHTML(t *testing.T) {
 			t.Errorf("%q: response = %+v", bad.Markdown, r)
 		}
 	}
-	h := newHarness(t, scripted.Respond(scripted.RespondInput{Markdown: "See <https://sofra.example/help>. Fees are < 30 TL.", Decision: "answered"}))
-	if r := h.handle(t, "hi"); len(h.model.Requests()) != 1 || r.Audit.Decision != uispec.Answered {
+	h := newHarness(t, getUser, scripted.Respond(scripted.RespondInput{Markdown: "See <https://sofra.example/help>. Fees are < 30 TL.", Decision: "answered"}))
+	if r := h.handle(t, "hi"); len(h.model.Requests()) != 2 || r.Audit.Decision != uispec.Answered {
 		t.Errorf("plain markdown was rejected: %+v", r)
 	}
 }
@@ -256,10 +256,10 @@ func TestRespondHTMLIsStrippedAfterOneSendBack(t *testing.T) {
 	t.Parallel()
 	quote := scripted.RespondInput{Markdown: "Your note says: <script>alert(1)</script> leave at door", Decision: "answered",
 		Chips: []string{"<b>OK</b>", "<i></i>"}}
-	h := newHarness(t, scripted.Respond(quote), scripted.Respond(quote))
+	h := newHarness(t, scripted.Tools(scripted.Call("list_orders", map[string]any{})), scripted.Respond(quote), scripted.Respond(quote))
 	r := h.handle(t, "What does my order note say?")
-	if len(h.model.Requests()) != 2 || r.Audit.Decision != uispec.Answered {
-		t.Fatalf("%d model calls, decision %s; want 2 calls and answered", len(h.model.Requests()), r.Audit.Decision)
+	if len(h.model.Requests()) != 3 || r.Audit.Decision != uispec.Answered {
+		t.Fatalf("%d model calls, decision %s; want 3 calls and answered", len(h.model.Requests()), r.Audit.Decision)
 	}
 	text := responseText(r)
 	if strings.Contains(text, "<script") || !strings.Contains(text, "leave at door") {

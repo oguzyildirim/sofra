@@ -102,8 +102,9 @@ func TestRunDefaultsToUOK(t *testing.T) {
 func TestChatKeepsHistory(t *testing.T) {
 	t.Parallel()
 	m := scripted.New(
-		scripted.Respond(scripted.RespondInput{Markdown: "Hello, how can I help?", Decision: "answered"}),
-		scripted.Respond(scripted.RespondInput{Markdown: "Sure.", Decision: "answered"}),
+		scripted.Respond(scripted.RespondInput{Markdown: "Hello, how can I help?", Decision: "clarify", Chips: []string{"Order", "My cart"}}),
+		scripted.Tools(scripted.Call("get_cart", map[string]any{})),
+		scripted.Respond(scripted.RespondInput{Markdown: "Sure.", Show: []string{"cart"}, Decision: "answered"}),
 	)
 	r := run(t, m, "hi\n\nshow my cart\n/quit\nnever sent\n", nil, "chat", "-user", "u_ok")
 	if r.code != 0 {

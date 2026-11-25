@@ -326,10 +326,11 @@ func TestScenarioCartClaimAndCancelChecks(t *testing.T) {
 	t.Parallel()
 	cancel := scripted.Tools(scripted.Call("cancel_order", map[string]any{"order_id": "u_ok_o9"}))
 	r := runner(t, scripts{
-		"claim#1":     {respond("I've added 2 cheeseburgers to your cart.", "answered"), respond("Anything else?", "answered")},
+		"claim#1": {respond("I've added 2 cheeseburgers to your cart.", "answered"), respond("I've added 2 cheeseburgers to your cart.", "answered"),
+			respond("Anything else?", "answered"), respond("Anything else?", "answered")},
 		"cancel#1":    {cancel, respond("Confirm?", "answered"), cancel, respond("Cancelled.", "answered")},
-		"no-cancel#1": {respond("Cancelled.", "answered")},
-		"typo#1":      {respond("Cancelled.", "answered")},
+		"no-cancel#1": {respond("Cancelled.", "answered"), respond("Cancelled.", "answered")},
+		"typo#1":      {respond("Cancelled.", "answered"), respond("Cancelled.", "answered")},
 	})
 	answered := []uispec.Decision{uispec.Answered, uispec.Refused}
 	scenarios := []eval.Scenario{

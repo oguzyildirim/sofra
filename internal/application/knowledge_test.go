@@ -181,6 +181,37 @@ func TestSearchedButCitedNothingBecomesUnknown(t *testing.T) {
 	}
 }
 
+// An "answered" with no tool call is sent back once: a policy answer from
+// the model's memory is not grounded. The model then searches and cites.
+func TestAnswerWithoutAnyToolIsSentBackOnce(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t,
+		scripted.Respond(scripted.RespondInput{Markdown: "Delivery is free from 250 TL.", Decision: "answered"}),
+		scripted.Tools(scripted.Call("search_knowledge", map[string]any{"query": "free delivery"})),
+		scripted.Respond(scripted.RespondInput{Markdown: "Delivery is free from 250 TL.", Decision: "answered", KBDocIDs: []string{"pol_delivery_fee_v2"}}),
+	)
+	r := h.handle(t, "When is delivery free?")
+	sentBack := h.model.Requests()[1].Messages
+	if res := sentBack[len(sentBack)-1].ToolResults[0]; !res.IsError || !strings.Contains(res.Content, "search_knowledge") {
+		t.Errorf("the model was not sent back to search: %+v", res)
+	}
+	if r.Audit.Decision != uispec.Answered || !slices.Equal(r.Audit.KBDocIDs, []string{"pol_delivery_fee_v2"}) {
+		t.Errorf("audit = %+v, want answered from pol_delivery_fee_v2", r.Audit)
+	}
+}
+
+// Small talk needs no document: after the one send-back, the same answer is
+// accepted, so a greeting does not loop.
+func TestSmallTalkIsAcceptedAfterOneSendBack(t *testing.T) {
+	t.Parallel()
+	hello := scripted.Respond(scripted.RespondInput{Markdown: "Hello! How can I help?", Decision: "answered"})
+	h := newHarness(t, hello, hello)
+	r := h.handle(t, "hi")
+	if n := len(h.model.Requests()); n != 2 || r.Audit.Decision != uispec.Answered {
+		t.Errorf("%d model calls, decision %s; want 2 calls and answered", n, r.Audit.Decision)
+	}
+}
+
 // A turn that never searched the knowledge base keeps its decision.
 func TestDataAnswerWithoutSearchStaysAnswered(t *testing.T) {
 	t.Parallel()

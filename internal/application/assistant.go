@@ -149,6 +149,9 @@ type turn struct {
 	// htmlSentBack is true once respond was sent back for HTML tags. After
 	// that, Go strips the tags instead.
 	htmlSentBack bool
+	// groundSentBack is true once an "answered" respond with no tool call
+	// was sent back to search the knowledge base first.
+	groundSentBack bool
 }
 
 func newTurn(userID string) *turn {
@@ -319,6 +322,11 @@ func (a *Assistant) runCalls(ctx context.Context, t *turn, calls []ToolCall) ([]
 				results = append(results, errorResult(c.ID, msg))
 				continue
 			}
+			if t.mustGround(in) {
+				t.groundSentBack = true
+				results = append(results, errorResult(c.ID, groundRetry))
+				continue
+			}
 			r := a.build(t, in)
 			return nil, &r
 		}
@@ -394,6 +402,25 @@ func (t *turn) mustRunFirst(in respondInput) string {
 	return fmt.Sprintf("Not yet: the user asks to %s, but %s was not called. Call it now, even if you expect it to fail: "+
 		"the trusted layer checks the gates and shows the reason. Do not decide a gate yourself. Find ids with the read tools; "+
 		"if the user named a restaurant but no items, call place_order with an empty items list.", in.AsksFor, want)
+}
+
+// groundRetry asks the model to check the knowledge base before an answer
+// that used no tool. It grants nothing.
+const groundRetry = "Not yet: you answered without calling any tool. If the answer states a policy, fee, rule or other fact " +
+	"about the service, call search_knowledge first and cite the document you use; if no document covers the question, the " +
+	"decision is unknown. Facts about the user, restaurants or orders come from the read tools. A greeting or small talk " +
+	"with no facts may be sent again as it is."
+
+// mustGround reports whether respond is sent back once because the model
+// says "answered" but called no tool in this turn: a policy answer from the
+// model's own memory would not be grounded in the knowledge base. After a
+// read tool it is not sent back: Go cannot tell a policy answer from a data
+// answer such as a wallet balance, and sending data answers to the knowledge
+// base would turn correct answers into "unknown". Action and confirm turns
+// have their own checks.
+func (t *turn) mustGround(in respondInput) bool {
+	return !t.groundSentBack && in.Decision == uispec.Answered && len(t.tools) == 0 &&
+		askedCommands[in.AsksFor] == "" && t.confirmToken == ""
 }
 
 // ranCommand reports whether a sensitive command was called in this turn,
