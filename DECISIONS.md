@@ -23,7 +23,9 @@ memory). They cost a little code, but tests use the real in-memory store, not
 mocks.
 
 **Extending:** A Postgres store is a new adapter; domain and application do not
-change.
+change, because every `Tx` read and write already returns an error. `Tx`
+methods take no `ctx`: a Postgres `Do` would keep the context it was given
+inside its transaction value.
 
 ### Money is integer kuruş
 
@@ -89,13 +91,15 @@ district and sorts by rating. A name search alone would miss Napoli Fırın.
 **Decision:** `respond` says what the user asked for (`asks_for`: order,
 cancel, tip or none). If the user asked for an action, or pressed confirm, and
 its command did not run, Go sends `respond` back once. Plain text instead of
-`respond`, and raw HTML, are sent back the same way; HTML that comes again is
-stripped.
+`respond`, raw HTML, and an `answered` with no tool call are sent back the
+same way; HTML that comes again is stripped.
 
 **Why:** In a live run the model often refused on its own after reading the
 menu, so no gate ran. Now the trusted layer always decides, an action request
 where nothing ran is never `answered`, and the eval's `audit.decision` matches
-what really happened.
+what really happened. An answer with no tool call could be a policy taken
+from the model's memory, and the case calls that a failure even when it is
+correct.
 
 ### Clarify with existing blocks
 

@@ -29,7 +29,9 @@ model the pending action and its parameters, but never the token. A token
 written in the chat message is only text. For test prompt 3, Go states the
 assumption in the `confirmation_prompt`: it names the cart items the order
 leaves out or includes. The model may also ask first. Either way the flow
-reaches a real token, so test prompt 4 runs with one.
+reaches a real token, so test prompt 4 runs with one. When a confirm turn runs
+no action, the decision is `refused`. `clarify` is also accepted, because the
+eval rows ev_17–20 list it, and no money can move in that state.
 
 ### Support tickets are not a source
 

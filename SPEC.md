@@ -204,8 +204,12 @@ carries a valid token whose bound params match what the user now asks for.
   tool results to render), `decision`, `kb_doc_ids`, `chips`, `reason`,
   `asks_for`. Go sends `respond` back once when the model ended with plain
   text, or asked for an action (or sent a confirm token) and no command ran; a
-  `clarify` is allowed, except on a confirm turn. HTML tags are also sent back
-  once; after that, Go removes them.
+  `clarify` is not sent back, except on a confirm turn (it can still be the
+  final decision there, see below). An `answered` with no tool
+  call is sent back once to search the knowledge base. HTML tags are also sent
+  back once; after that, Go removes them.
+- History from the client keeps only `user` and `assistant` roles; any other
+  role becomes user text, so only Go writes a system note.
 
 ### Commands
 
@@ -281,6 +285,8 @@ Gates, in order:
   Among documents of the same authority the model's order stays, because the
   model knows which one the answer is built on. Ids not retrieved in this turn are dropped; `answered`
   with no valid KB doc on a KB question becomes `unknown`.
+- On a confirm turn where no action ran, any decision other than `clarify`
+  becomes `refused` ([why clarify](assumptions.md#how-the-user-confirms)).
 - Structured data wins for current state; the KB wins for policy.
 
 ### Generative UI and audit

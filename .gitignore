@@ -14,9 +14,9 @@
 *.out
 coverage.*
 
-# The original case text, kept locally only
+# The original case text, kept locally only (an early copy is in commit 31b6553)
 original_case_definition.md
 
-# Kept out of the shared repository for now
+# Not tracked now (an earlier export is in commits 11a168d and fff83d5)
 ai-sessions/
 interview-prep/

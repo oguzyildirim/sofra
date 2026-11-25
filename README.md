@@ -55,8 +55,11 @@ Sample outputs for all 20 test prompts are in [`examples/`](examples/): one
 file per prompt with every request and response. The full live report is
 [`eval/report.md`](eval/report.md).
 
-Live eval with Claude `claude-opus-5-5` (`make eval-live-full`: each eval row
-runs 3 times, each test prompt once):
+Live eval with Claude `claude-opus-5-5` at commit `fdfc05f` (`make
+eval-live-full`: each eval row runs 3 times, each test prompt once). The code
+changed after that run, for example the cart note in test prompt 3, so
+`examples/03.json` does not show it yet; the replay test checks the current
+code against the same 20 prompts:
 
 | Measure | Result |
 |---|---|
@@ -155,8 +158,10 @@ which is deciding which document wins.
   a `current_state` note saying it may be out of date, because the knowledge
   base has about 28 stale ones. For example, "Ege Balık temporarily closed"
   while `restaurants.json` has it open.
-- **Grounding check:** if the model says `answered` after searching but cites
-  no retrieved document, Go changes the decision to `unknown`.
+- **Grounding check:** if the model says `answered` without calling any tool,
+  Go sends `respond` back once and asks it to search the knowledge base (small
+  talk may come back unchanged). If it says `answered` after searching but
+  cites no retrieved document, Go changes the decision to `unknown`.
 
 Metrics: next to the case's recall@5, I report **primary@1**, which checks that
 the leading `kb_doc_ids` entry is the row's `primary_doc_id`. Recall@5 alone
@@ -256,7 +261,12 @@ I used Claude Code throughout. The setup is committed in `.claude/`, so you
 can see how I kept it in check:
 
 - **Spec first:** `SPEC.md`, `assumptions.md` and `GLOSSARY.md` came before
-  the code. I then built in milestones (M1–M8), in small reviewable commits.
+  the code. I then built in milestones (M1–M8), one or more commits each.
+  Some milestone commits are large (M5 is about 1,900 lines), so the commit
+  message and `SPEC.md` are the map.
+- **History:** the case text (commit `31b6553`) and an export of the design
+  session (commits `11a168d`, `fff83d5`) are in git history. Both are
+  untracked now, but I left the history as it is.
 - **Rules** (`.claude/rules/`): safety lives in Go, never in the prompt; money
   comes only from `quote_checkout`; no commit or push without my yes; an
   assumption changes only after I agree to the wording.
@@ -280,10 +290,13 @@ can see how I kept it in check:
   confirm turn Go does not depend on `asks_for`: it knows the token's action.
 - The `text` block can still contain an invented number. Cards cannot, and the
   live eval checks the text.
-- If the model answers a policy question without calling `search_knowledge` at
-  all, Go cannot tell it is ungrounded, so the decision stays as the model set
-  it. The same holds when it cites a retrieved document that does not answer
-  the question: Go checks that the document was retrieved, not that it fits,
+- An `answered` with no tool call is sent back once, but Go cannot tell a
+  policy answer from small talk, so if the model sends it again it stays
+  `answered`. After another read tool (for example `get_menu`) an uncited
+  policy answer is not sent back at all: Go cannot tell it from a data answer
+  like a wallet balance, and sending those to the knowledge base would turn
+  correct answers into `unknown`. When the model cites a retrieved document that does not answer
+  the question, Go checks that the document was retrieved, not that it fits,
   so an unanswerable question could still end as `answered`. The opposite is strict: if a turn searched the knowledge base but cites
   no document, `answered` becomes `unknown`, even when the answer came from
   restaurant data.
