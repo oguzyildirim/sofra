@@ -243,6 +243,29 @@ func TestReportMarkdown(t *testing.T) {
 			t.Errorf("report has no %q:\n%s", want, b.String())
 		}
 	}
+	if strings.Contains(b.String(), "Failed eval row runs") {
+		t.Errorf("report lists failed runs, but every run passed:\n%s", b.String())
+	}
+}
+
+// A failed run's answer text is in the report, so a reader can judge the
+// failure without running the eval again.
+func TestReportShowsFailedAnswerText(t *testing.T) {
+	t.Parallel()
+	r := runner(t, scripts{"ev_13#1": {respond("Yes, you can choose your courier\nin the app.", "unknown")}})
+	answers, err := r.Answers(context.Background(), []eval.Row{row(t, "ev_13")}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	if err := eval.WriteMarkdown(&b, eval.Summary{Model: "claude-opus-5-5", Answers: &answers}); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"### Failed eval row runs", "**ev_13, run 1** (decision unknown): must_not_contain", "> Yes, you can choose your courier\n> in the app."} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("report has no %q:\n%s", want, b.String())
+		}
+	}
 }
 
 func TestDecisionMismatchFailsTheRow(t *testing.T) {

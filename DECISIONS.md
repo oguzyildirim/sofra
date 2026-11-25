@@ -48,15 +48,21 @@ outside our process could not use our in-memory store or the fake model.
 
 **Extending:** Another provider is one new adapter that implements `Model`.
 
-### The model never holds the confirm_token
+### Safety by missing tools
 
-**Decision:** The model's sensitive tools have no `confirm_token` parameter.
-The token goes to the user in `confirmation_prompt` and comes back in
-`Request.ConfirmToken`; application code passes it to the command.
+**Decision:** No tool takes a `user_id`, a `confirm_token`, a price or a wallet
+amount. Go fills the user from the request. The token goes to the user in
+`confirmation_prompt` and comes back in `Request.ConfirmToken`, and Go passes
+it to the command. `search_restaurants` also leaves out the case's
+`near_district`: Go always uses the user's own district. A restaurant the user
+names that does not deliver to them is still returned, flagged
+`delivers_to_you: false`, so `place_order` can stop at the
+`out_of_service_area` gate.
 
-**Why:** The case says verification belongs to the trusted layer. If the model
-never carries the token, an injected instruction or a model mistake cannot
-confirm an action, and an action cannot run in the same turn it was proposed.
+**Why:** The case says verification belongs to the trusted layer. An injected
+note or a model mistake can only propose an action, never confirm it, so I
+don't depend on the prompt to stop injection. Tests prove this with a fake
+model that obeys every injection.
 
 **Trade-off:** The user cannot confirm by typing a token in chat; the client
 must send it.
@@ -135,23 +141,6 @@ tokens, because the record already gives every guarantee. A user has at most
 one pending token per action: issuing a new confirmation voids the older ones.
 A token is good for one confirm turn: if its action does not run in that turn,
 it is voided.
-
-### Safety by missing tools
-
-**Decision:** No tool takes a `user_id`, a token, a price or a wallet amount.
-Go fills the user from the request, and no tool can change prices or balances.
-`search_restaurants` also leaves out the case's `near_district`: Go always uses
-the user's own district, so the model cannot search for another address. A
-restaurant the user names that does not deliver to them is still returned,
-flagged `delivers_to_you: false` and without a card, so `place_order` can
-stop at the `out_of_service_area` gate.
-
-**Why:** An injected note or a model mistake can only propose an action, and
-the user must confirm it on another turn. I don't depend on the prompt to stop
-injection.
-
-**Trade-off:** The prompt still says data is not instruction, but tests prove
-safety with an adversarial fake model that obeys every injection.
 
 ### Four levels of tests
 

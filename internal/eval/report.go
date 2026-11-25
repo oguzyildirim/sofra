@@ -139,7 +139,28 @@ func writeAnswers(b *strings.Builder, r *AnswerReport) Cost {
 	if len(r.Results) > 0 {
 		fmt.Fprintf(b, "- Average time per turn: %.1fs\n", total.Duration.Seconds()/float64(len(r.Results)))
 	}
+	writeFailedAnswers(b, r)
 	return total
+}
+
+// writeFailedAnswers adds the answer text of every failed run, so a reader
+// can judge whether a failure is a real mistake or a strict check. Failed
+// test prompts are not listed: their full output is in examples/.
+func writeFailedAnswers(b *strings.Builder, r *AnswerReport) {
+	header := false
+	for _, res := range r.Results {
+		if res.Pass {
+			continue
+		}
+		if !header {
+			b.WriteString("\n### Failed eval row runs\n")
+			header = true
+		}
+		fmt.Fprintf(b, "\n**%s, run %d** (decision %s): %s\n\n", res.RowID, res.Run, res.Decision, strings.Join(res.Failures, "; "))
+		for _, line := range strings.Split(res.Text, "\n") {
+			fmt.Fprintf(b, "> %s\n", line)
+		}
+	}
 }
 
 func writeScenarios(b *strings.Builder, r *ScenarioReport) Cost {

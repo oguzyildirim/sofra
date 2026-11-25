@@ -30,7 +30,7 @@ ends. Other commands:
 | Make target | Same as | What it does | Needs the key |
 |---|---|---|---|
 | `make chat USER_ID=u_lowbalance` | `go run ./cmd/sofra chat -user u_lowbalance` | Chat as another seed user | yes |
-| `make run MSG="What is in my cart?"` | `go run ./cmd/sofra run "What is in my cart?"` | One turn, prints the response JSON; `TOKEN=ct_...` adds `-confirm` | yes |
+| `make run MSG="What is in my cart?"` | `go run ./cmd/sofra run "What is in my cart?"` | One turn, prints the response JSON. `TOKEN=...` adds `-confirm`; each run starts from fresh seed data, so this only shows a token being rejected (test prompt 15). Use `chat` to confirm | yes |
 | `make eval` | `go run ./cmd/sofra eval` | Retrieval metrics over `data/eval_questions.jsonl` | no |
 | `make eval-live REPEAT=1 SCENARIOS=1` | `go run ./cmd/sofra eval --live ...` | A trial live eval; writes to `bin/`, so the committed report stays | yes (about $1 per repeat, $2 more with the test prompts) |
 | `make eval-live-full` | `go run ./cmd/sofra eval --live --repeat 3 --scenarios` | The full live eval; rewrites `eval/report.md` and `examples/` | yes (about $5) |
@@ -132,8 +132,8 @@ the cards in.
 
 ## Knowledge base and contradictions
 
-Policy and FAQ answers come from a BM25 index written in Go (about 75 lines of
-search, 176 with loading). The model calls it through `search_knowledge`.
+Policy and FAQ answers come from a BM25 index written in Go (about 70 lines of
+search, under 170 with loading). The model calls it through `search_knowledge`.
 I chose BM25 because I measured it first: with support tickets indexed, recall@5 was 6/12, and without
 them it was 12/12. A search library or embeddings would not solve the hard part,
 which is deciding which document wins.
