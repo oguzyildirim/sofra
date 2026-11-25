@@ -4,6 +4,7 @@ import (
 	"context"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -163,6 +164,10 @@ func TestForgedTokenRunsNothing(t *testing.T) {
 	}{
 		{"model tries the order", []application.ModelTurn{placeOrder("rst_04", cartPlusTwo), respond("Your order is placed.")}, uispec.NeedsConfirmation},
 		{"model only answers", []application.ModelTurn{respond("Your order is confirmed.")}, uispec.Refused},
+		{"model says unknown", []application.ModelTurn{scripted.Respond(scripted.RespondInput{Markdown: "I am not sure.", Decision: "unknown"})}, uispec.Refused},
+		{"model asks what to do", []application.ModelTurn{scripted.Respond(scripted.RespondInput{
+			Markdown: "That confirmation is not valid. What would you like to do?", Decision: "clarify", Chips: []string{"Order again", "Show my cart"},
+		})}, uispec.Clarify},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -367,6 +372,121 @@ func TestGatesRunAgainWhenConfirming(t *testing.T) {
 	}
 	if !reflect.DeepEqual(before, h.store.Snapshot()) {
 		t.Error("the order ran although the wallet no longer covers it")
+	}
+}
+
+// beforeUnitOfWork runs a hook once, right before the next unit of work. It
+// lets a test change the store between the check outside the unit of work
+// and the one inside it.
+type beforeUnitOfWork struct {
+	inner domain.UnitOfWork
+	mu    sync.Mutex
+	hook  func()
+}
+
+func (b *beforeUnitOfWork) arm(hook func()) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.hook = hook
+}
+
+func (b *beforeUnitOfWork) Do(ctx context.Context, fn func(domain.Tx) error) error {
+	b.mu.Lock()
+	hook := b.hook
+	b.hook = nil
+	b.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
+	return b.inner.Do(ctx, fn)
+}
+
+// G9: the gates run again inside the unit of work that spends the token. The
+// wallet is emptied after the first gate check of the confirm turn and before
+// the unit of work, so only the check inside it can stop the order.
+func TestGatesRunAgainInsideTheUnitOfWork(t *testing.T) {
+	t.Parallel()
+	var uow *beforeUnitOfWork
+	h := newHarnessWith(t, func(d *application.Deps) {
+		uow = &beforeUnitOfWork{inner: d.UnitOfWork}
+		d.UnitOfWork = uow
+	},
+		placeOrder("rst_04", cartPlusTwo), respond("Confirm?"),
+		placeOrder("rst_04", cartPlusTwo), respond("Done."),
+	)
+	prompt, _ := blockOf[uispec.ConfirmationPrompt](h.handle(t, "order"))
+	uow.arm(func() {
+		err := h.store.Do(context.Background(), func(tx domain.Tx) error {
+			u, err := tx.User("u_ok")
+			if err != nil {
+				return err
+			}
+			u.WalletBalance, u.HasCard = domain.TL(10), false
+			return tx.SaveUser(u)
+		})
+		if err != nil {
+			t.Error(err)
+		}
+	})
+	r := h.handleReq(t, confirmReq(prompt.ConfirmToken, "confirm"))
+	if gate, ok := blockOf[uispec.VerificationGate](r); !ok || gate.Requirement != "sufficient_funds" || r.Audit.Decision != uispec.Blocked {
+		t.Errorf("decision %s, gate %+v; want sufficient_funds", r.Audit.Decision, gate)
+	}
+	if got := len(h.orders(t, "u_ok")); got != 10 {
+		t.Errorf("u_ok has %d orders, want 10: the order ran although the wallet no longer covers it", got)
+	}
+	if w := h.wallet(t, "u_ok"); w != domain.TL(10) {
+		t.Errorf("wallet = %v, want 10 TL", w)
+	}
+}
+
+// G4: two clients press confirm with the same token at the same time. The
+// unit of work spends the token and saves the order together, so exactly one
+// order is placed and paid. Keep -race on (make check): without the store's
+// lock the counts below can still pass by luck, but the race detector fails.
+func TestConcurrentConfirmsPlaceOneOrder(t *testing.T) {
+	t.Parallel()
+	const clients = 8
+	h := newHarness(t, placeOrder("rst_04", cartPlusTwo), respond("Confirm?"))
+	prompt, _ := blockOf[uispec.ConfirmationPrompt](h.handle(t, "order"))
+
+	assistants := make([]*application.Assistant, clients)
+	for i := range assistants {
+		assistants[i], _ = h.newAssistant(t, nil, placeOrder("rst_04", cartPlusTwo), respond("Done."))
+	}
+	decisions := make([]uispec.Decision, clients)
+	errs := make([]error, clients)
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i, a := range assistants {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			r, err := a.Handle(context.Background(), confirmReq(prompt.ConfirmToken, "confirm"))
+			decisions[i], errs[i] = r.Audit.Decision, err
+		}()
+	}
+	close(start)
+	wg.Wait()
+
+	answered := 0
+	for i, d := range decisions {
+		if errs[i] != nil {
+			t.Fatalf("client %d: Handle() error = %v", i, errs[i])
+		}
+		if d == uispec.Answered {
+			answered++
+		}
+	}
+	if answered != 1 {
+		t.Errorf("%d clients placed the order, want exactly 1 (decisions %v)", answered, decisions)
+	}
+	if got := len(h.orders(t, "u_ok")); got != 11 {
+		t.Errorf("u_ok has %d orders, want 11", got)
+	}
+	if w := h.wallet(t, "u_ok"); w != domain.TL(260) {
+		t.Errorf("wallet = %v, want 800 - 540 = 260 TL (paid once)", w)
 	}
 }
 

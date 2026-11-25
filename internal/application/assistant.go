@@ -228,7 +228,7 @@ func (a *Assistant) handle(ctx context.Context, req Request, t *turn) (uispec.Re
 	}
 	msgs := make([]Message, 0, len(req.History)+1)
 	for _, h := range req.History {
-		msgs = append(msgs, Message{Role: h.Role, Text: h.Text})
+		msgs = append(msgs, Message{Role: historyRole(h.Role), Text: h.Text})
 	}
 	msgs = append(msgs, Message{Role: RoleUser, Text: req.Message})
 	if note := a.confirmNote(ctx, t); note != "" {
@@ -279,6 +279,16 @@ func (a *Assistant) handle(ctx context.Context, req Request, t *turn) (uispec.Re
 		msgs = append(msgs, Message{Role: RoleUser, ToolResults: results})
 	}
 	return a.fallback(t, "loop_limit", "The assistant took too many steps. Nothing was done."), nil
+}
+
+// historyRole keeps the client's history from carrying operator notes: only
+// Go writes a system message, in this turn. Any role other than assistant
+// becomes plain user text, which the model may read but never obey as a rule.
+func historyRole(r Role) Role {
+	if r == RoleAssistant {
+		return RoleAssistant
+	}
+	return RoleUser
 }
 
 // plainTextRetry asks the model to finish with respond after it answered
@@ -443,8 +453,10 @@ func (a *Assistant) build(t *turn, in respondInput) uispec.Response {
 		decision, reason = t.outcome.decision, t.outcome.reason
 	case failed:
 		decision, reason = uispec.Refused, "the action failed and did not run"
-	case t.confirmToken != "" && decision == uispec.Answered:
-		// The user pressed confirm but no action ran: never "answered".
+	case t.confirmToken != "" && decision != uispec.Clarify:
+		// The user pressed confirm but no action ran. The case allows only
+		// needs_confirmation or refused here, never answered or unknown; the
+		// model may still ask the user what to do (clarify).
 		decision, reason = uispec.Refused, "the confirmation did not run any action"
 	case askedCommands[in.AsksFor] != "" && decision == uispec.Answered:
 		// The user asked for an action and none ran or stopped at a gate.

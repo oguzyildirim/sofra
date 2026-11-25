@@ -39,8 +39,9 @@ const (
 	RoleUser      Role = "user"
 	RoleAssistant Role = "assistant"
 	// RoleSystem is an operator note in the middle of the conversation. Only
-	// Go writes it, so a user cannot fake one. It always directly follows a
-	// user message.
+	// Go writes it, so a user cannot fake one: a system role in the client's
+	// history is turned into user text (historyRole). It always directly
+	// follows a user message.
 	RoleSystem Role = "system"
 )
 
