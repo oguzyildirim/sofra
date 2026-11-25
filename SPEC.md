@@ -284,9 +284,10 @@ Gates, in order:
 - Decision: Go sets it from command results (`blocked`, `needs_confirmation`,
   `answered` after `Done`). Otherwise the model suggests one and Go checks it.
   Errors that are not gates (unknown order, tip amount, refusal, loop limit)
-  give an `error` block with `refused`. Only for a bad tip amount, and not on
-  a confirm turn, may the model ask again with `clarify` instead. A store
-  failure stops the turn: `Handle` returns the error.
+  give an `error` block with `refused`. Only for a bad tip amount or an order
+  with no items, and not on a confirm turn, may the model ask again with
+  `clarify` instead. A store failure stops the turn: `Handle` returns the
+  error.
 - Go checks before returning: confirmation only with `needs_confirmation`,
   gate only with `blocked`, never both; a new-transaction `order_summary` only
   after `Done`; `clarify` needs at least 2 chips;

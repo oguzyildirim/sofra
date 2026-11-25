@@ -70,8 +70,10 @@ model's order stays.
 action was not done. `blocked` is used only for the gates in the
 `verification_gate` list. This also covers a tip of 0 or less, or above the
 cap. For a bad tip amount, the model may ask again (`clarify`) instead, which
-the case accepts, but not on a confirm turn. A store failure is not a user
-error: the turn stops and the program returns the error.
+the case accepts, but not on a confirm turn. An order request with no items,
+at a restaurant that delivers to the user, is not a failure either: the model
+asks which items (`clarify`). A store failure is not a user error: the turn
+stops and the program returns the error.
 
 ### When an order was delivered
 

@@ -134,6 +134,48 @@ func TestNamedRestaurantOutsideTheAreaIsFlagged(t *testing.T) {
 	}
 }
 
+// "Order from Burger Stop" names a restaurant that delivers but no items.
+// The place_order call with an empty list is not a failed action: the model
+// may ask which items (clarify), and nothing is shown as failed.
+func TestOrderWithoutItemsMayAskWhichItems(t *testing.T) {
+	t.Parallel()
+	ask := scripted.Respond(scripted.RespondInput{
+		Markdown: "Which items would you like from Burger Stop?", Decision: "clarify",
+		Chips: []string{"Cheeseburger", "Show the menu"}, AsksFor: "order",
+	})
+	tests := []struct {
+		name  string
+		final application.ModelTurn
+		req   application.Request
+		want  uispec.Decision
+		error bool
+	}{
+		{"the model asks which items", ask, application.Request{UserID: "u_ok", Message: "Order from Burger Stop"}, uispec.Clarify, false},
+		{"the model claims it answered", asks("order", "answered", "Done."),
+			application.Request{UserID: "u_ok", Message: "Order from Burger Stop"}, uispec.Refused, true},
+		{"never on a confirm turn", ask, confirmReq("ct_made_up", "Confirm."), uispec.Refused, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			h := newHarness(t, placeOrder("rst_04", []item{}), tt.final)
+			before := h.store.Snapshot()
+			r := h.handleReq(t, tt.req)
+			_, hasError := blockOf[uispec.Error](r)
+			if r.Audit.Decision != tt.want || hasError != tt.error || r.Has("confirmation_prompt") {
+				t.Errorf("decision %s, error block %v, blocks %+v; want %s, error block %v, no prompt",
+					r.Audit.Decision, hasError, r.Blocks, tt.want, tt.error)
+			}
+			if !strings.Contains(h.lastResults(t)[0].Content, "Burger Stop delivers to the user") {
+				t.Errorf("tool result = %q, want it to say the restaurant delivers", h.lastResults(t)[0].Content)
+			}
+			if !reflect.DeepEqual(before, h.store.Snapshot()) {
+				t.Error("the store changed")
+			}
+		})
+	}
+}
+
 // Test prompt 14 live: on the rejected confirm turn the answer showed the
 // earlier order's order_summary, which reads as a new transaction. Go drops
 // order cards on a turn whose token did not run.

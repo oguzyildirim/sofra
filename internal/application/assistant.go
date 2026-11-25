@@ -128,8 +128,9 @@ type turn struct {
 	// command produced an outcome.
 	commandErr string
 	// commandAskAgain is true when commandErr is a bad value the user can
-	// fix by answering a question (a tip amount). Only then may the model
-	// clarify instead of the action ending as refused.
+	// fix by answering a question (a tip amount, or an order with no
+	// items). Only then may the model clarify instead of the action ending
+	// as refused.
 	commandAskAgain bool
 	// storeErr is set when a tool failed for a reason other than a bad call:
 	// the store or another dependency. The turn stops and Handle returns it.
@@ -413,9 +414,9 @@ func (a *Assistant) build(t *turn, in respondInput) uispec.Response {
 		blocks = append(blocks, b)
 	}
 	// A command failed and nothing ran: Go shows an error block and refuses,
-	// whatever the model suggested. The one exception is the case's accepted
-	// alternative for a bad tip amount: asking again (clarify), but never on
-	// a confirm turn.
+	// whatever the model suggested. The one exception is a value the user
+	// can fix (a bad tip amount, an order with no items): the model may ask
+	// again (clarify), but never on a confirm turn.
 	failed := t.outcome == nil && t.commandErr != "" &&
 		!(in.Decision == uispec.Clarify && t.commandAskAgain && t.confirmToken == "")
 	switch {

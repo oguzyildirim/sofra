@@ -36,6 +36,14 @@ func (a *Assistant) placeOrder(ctx context.Context, t *turn, input json.RawMessa
 	lines := in.lines()
 
 	check, err := a.gates.PlaceOrder(user, rest, lines)
+	if errors.Is(err, domain.ErrEmptyOrder) {
+		// The restaurant delivers to the user, but no items were named:
+		// the user can fix it by answering which items they want.
+		return envelope{}, toolError{
+			msg:      fmt.Sprintf("invalid order: no items. %s delivers to the user; ask which items to order", rest.Name),
+			askAgain: true,
+		}
+	}
 	if err != nil {
 		return envelope{}, toolErrorf("invalid order: %v", err)
 	}
