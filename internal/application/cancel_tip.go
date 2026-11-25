@@ -153,9 +153,13 @@ func (a *Assistant) redeemOrderCommand(ctx context.Context, t *turn, cmd orderCo
 		if err := c.Spend(now); err != nil {
 			return err
 		}
-		tx.SaveConfirmation(c)
+		if err := tx.SaveConfirmation(c); err != nil {
+			return fmt.Errorf("spend confirmation: %w", err)
+		}
 		order, user := cmd.apply(state, c)
-		tx.SaveUser(user)
+		if err := tx.SaveUser(user); err != nil {
+			return fmt.Errorf("save user: %w", err)
+		}
 		if err := tx.SaveOrder(order); err != nil {
 			return fmt.Errorf("save order: %w", err)
 		}

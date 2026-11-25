@@ -255,8 +255,7 @@ func TestTipWithoutFundsIsBlocked(t *testing.T) {
 			return err
 		}
 		u.WalletBalance, u.HasCard = domain.TL(10), false
-		tx.SaveUser(u)
-		return nil
+		return tx.SaveUser(u)
 	})
 	if err != nil {
 		t.Fatal(err)

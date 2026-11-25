@@ -90,7 +90,10 @@ func (t tx) User(id string) (domain.User, error) {
 	return u, nil
 }
 
-func (t tx) SaveUser(u domain.User) { t.s.users[u.ID] = u }
+func (t tx) SaveUser(u domain.User) error {
+	t.s.users[u.ID] = u
+	return nil
+}
 
 func (t tx) Cart(userID string) (domain.Cart, error) {
 	if c, ok := t.s.carts[userID]; ok {
@@ -103,9 +106,10 @@ func (t tx) Cart(userID string) (domain.Cart, error) {
 	return domain.Cart{UserID: userID}, nil
 }
 
-func (t tx) SaveCart(c domain.Cart) {
+func (t tx) SaveCart(c domain.Cart) error {
 	c.Lines = slices.Clone(c.Lines)
 	t.s.carts[c.UserID] = c
+	return nil
 }
 
 func (t tx) Confirmation(token string) (domain.Confirmation, error) {
@@ -116,30 +120,32 @@ func (t tx) Confirmation(token string) (domain.Confirmation, error) {
 	return c, nil
 }
 
-func (t tx) SaveConfirmation(c domain.Confirmation) { t.s.confirms[c.Token] = c }
+func (t tx) SaveConfirmation(c domain.Confirmation) error {
+	t.s.confirms[c.Token] = c
+	return nil
+}
 
-func (t tx) ConfirmationsOf(userID string) []domain.Confirmation {
+func (t tx) ConfirmationsOf(userID string) ([]domain.Confirmation, error) {
 	var out []domain.Confirmation
 	for _, c := range t.s.confirms {
 		if c.UserID == userID {
 			out = append(out, c)
 		}
 	}
-	return out
+	return out, nil
 }
 
-func (t tx) OrderByKey(key string) (domain.Order, bool) {
-	if key == "" {
-		return domain.Order{}, false
-	}
-	for _, list := range t.s.orders {
-		for _, o := range list {
-			if o.IdempotencyKey == key {
-				return o, true
+func (t tx) OrderByKey(key string) (domain.Order, error) {
+	if key != "" {
+		for _, list := range t.s.orders {
+			for _, o := range list {
+				if o.IdempotencyKey == key {
+					return o, nil
+				}
 			}
 		}
 	}
-	return domain.Order{}, false
+	return domain.Order{}, fmt.Errorf("order with key %q: %w", key, domain.ErrNotFound)
 }
 
 func (t tx) OrderOf(userID, orderID string) (domain.Order, error) {
@@ -166,7 +172,7 @@ func (t tx) SaveOrder(o domain.Order) error {
 
 // AddOrder puts the new order first, as the newest.
 func (t tx) AddOrder(o domain.Order) error {
-	if _, ok := t.OrderByKey(o.IdempotencyKey); ok {
+	if _, err := t.OrderByKey(o.IdempotencyKey); err == nil {
 		return fmt.Errorf("order %s: %w", o.ID, domain.ErrDuplicateKey)
 	}
 	if _, ok := t.s.users[o.UserID]; !ok {

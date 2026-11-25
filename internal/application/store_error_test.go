@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/oguzyildirim/sofra/internal/adapter/scripted"
@@ -71,6 +72,100 @@ func TestStoreFailureRetiresTheSentToken(t *testing.T) {
 	c, err := h.store.Confirmations().Get(context.Background(), p.ConfirmToken)
 	if err != nil || c.Status != domain.ConfirmationVoid {
 		t.Errorf("token status %q (err %v), want void", c.Status, err)
+	}
+}
+
+// failingWrites fails one named Tx write, once, after it is armed: a
+// database write that fails in the middle of the unit of work.
+type failingWrites struct {
+	inner domain.UnitOfWork
+	mu    sync.Mutex
+	fail  string
+}
+
+func (f *failingWrites) arm(method string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.fail = method
+}
+
+// failNow reports whether method is the armed one, and disarms it.
+func (f *failingWrites) failNow(method string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.fail != method {
+		return false
+	}
+	f.fail = ""
+	return true
+}
+
+func (f *failingWrites) Do(ctx context.Context, fn func(domain.Tx) error) error {
+	return f.inner.Do(ctx, func(tx domain.Tx) error { return fn(failingTx{Tx: tx, f: f}) })
+}
+
+type failingTx struct {
+	domain.Tx
+	f *failingWrites
+}
+
+func (t failingTx) SaveConfirmation(c domain.Confirmation) error {
+	if t.f.failNow("SaveConfirmation") {
+		return errDisk
+	}
+	return t.Tx.SaveConfirmation(c)
+}
+
+func (t failingTx) SaveUser(u domain.User) error {
+	if t.f.failNow("SaveUser") {
+		return errDisk
+	}
+	return t.Tx.SaveUser(u)
+}
+
+func (t failingTx) AddOrder(o domain.Order) error {
+	if t.f.failNow("AddOrder") {
+		return errDisk
+	}
+	return t.Tx.AddOrder(o)
+}
+
+func (t failingTx) SaveCart(c domain.Cart) error {
+	if t.f.failNow("SaveCart") {
+		return errDisk
+	}
+	return t.Tx.SaveCart(c)
+}
+
+// A write that fails inside the confirm turn's unit of work stops the turn
+// and undoes everything: the token is not spent, no money moves and no order
+// is saved, whichever write failed.
+func TestFailedWriteWhileConfirmingChangesNothing(t *testing.T) {
+	t.Parallel()
+	for _, method := range []string{"SaveConfirmation", "SaveUser", "AddOrder", "SaveCart"} {
+		t.Run(method, func(t *testing.T) {
+			t.Parallel()
+			var uow *failingWrites
+			h := newHarnessWith(t, func(d *application.Deps) {
+				uow = &failingWrites{inner: d.UnitOfWork}
+				d.UnitOfWork = uow
+			},
+				placeOrder("rst_04", cartPlusTwo), respond("Please confirm your order."),
+				placeOrder("rst_04", cartPlusTwo), respond("Done!"),
+			)
+			p, _ := blockOf[uispec.ConfirmationPrompt](h.handle(t, "Order the cart and 2 cheeseburgers"))
+			before := h.store.Snapshot()
+			uow.arm(method)
+			if _, err := h.assistant.Handle(context.Background(), confirmReq(p.ConfirmToken, "confirm")); !errors.Is(err, errDisk) {
+				t.Fatalf("Handle() error = %v, want %v", err, errDisk)
+			}
+			if !reflect.DeepEqual(before, h.store.Snapshot()) {
+				t.Error("a failed write left a change in the store")
+			}
+			if c, err := h.store.Confirmations().Get(context.Background(), p.ConfirmToken); err != nil || c.Status == domain.ConfirmationSpent {
+				t.Errorf("token status %q (err %v), want not spent", c.Status, err)
+			}
+		})
 	}
 }
 

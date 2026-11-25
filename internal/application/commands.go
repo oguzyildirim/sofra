@@ -198,14 +198,19 @@ func (a *Assistant) newConfirmation(userID string, action domain.Action, params,
 // approval per action, so an old approval cannot run a changed request.
 func (a *Assistant) issue(ctx context.Context, c domain.Confirmation) error {
 	err := a.uow.Do(ctx, func(tx domain.Tx) error {
-		for _, old := range tx.ConfirmationsOf(c.UserID) {
+		olds, err := tx.ConfirmationsOf(c.UserID)
+		if err != nil {
+			return fmt.Errorf("list confirmations: %w", err)
+		}
+		for _, old := range olds {
 			if old.Action == c.Action && old.Status == domain.ConfirmationPending {
 				old.Void()
-				tx.SaveConfirmation(old)
+				if err := tx.SaveConfirmation(old); err != nil {
+					return fmt.Errorf("void old confirmation: %w", err)
+				}
 			}
 		}
-		tx.SaveConfirmation(c)
-		return nil
+		return tx.SaveConfirmation(c)
 	})
 	if err != nil {
 		return fmt.Errorf("save confirmation: %w", err)
@@ -237,11 +242,11 @@ func (a *Assistant) retireSentToken(ctx context.Context, t *turn) error {
 		if err != nil {
 			return fmt.Errorf("read confirmation: %w", err)
 		}
-		if c.UserID == t.userID {
-			c.Void()
-			tx.SaveConfirmation(c)
+		if c.UserID != t.userID {
+			return nil
 		}
-		return nil
+		c.Void()
+		return tx.SaveConfirmation(c)
 	})
 	if err != nil {
 		return fmt.Errorf("void confirm token: %w", err)

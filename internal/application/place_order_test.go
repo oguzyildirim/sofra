@@ -331,7 +331,7 @@ func TestTokenForAnotherActionIsRejected(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, placeOrder("rst_04", cartPlusTwo), respond("Done."))
 	c := domain.NewConfirmation("ct_cancel_token_for_u_ok_00000000", "n_cancel", "u_ok", domain.ActionCancelOrder, `{"order_id":"u_ok_o9"}`, "Cancel u_ok_o9", now)
-	if err := h.store.Do(context.Background(), func(tx domain.Tx) error { tx.SaveConfirmation(c); return nil }); err != nil {
+	if err := h.store.Do(context.Background(), func(tx domain.Tx) error { return tx.SaveConfirmation(c) }); err != nil {
 		t.Fatal(err)
 	}
 	before := h.store.Snapshot()
@@ -355,8 +355,7 @@ func TestGatesRunAgainWhenConfirming(t *testing.T) {
 			return err
 		}
 		u.WalletBalance, u.HasCard = domain.TL(10), false
-		tx.SaveUser(u)
-		return nil
+		return tx.SaveUser(u)
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -438,8 +437,7 @@ func TestBlockedConfirmRetiresTheToken(t *testing.T) {
 				return err
 			}
 			u.WalletBalance, u.HasCard = w, card
-			tx.SaveUser(u)
-			return nil
+			return tx.SaveUser(u)
 		})
 		if err != nil {
 			t.Fatal(err)

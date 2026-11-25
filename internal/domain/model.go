@@ -187,17 +187,20 @@ type Confirmations interface {
 }
 
 // Tx is the view of the store inside a unit of work. Changes become visible
-// only when the unit of work succeeds.
+// only when the unit of work succeeds. Every write returns an error, so a
+// database adapter can report a failed statement and roll back.
 type Tx interface {
 	User(id string) (User, error)
-	SaveUser(u User)
+	SaveUser(u User) error
 	Cart(userID string) (Cart, error)
-	SaveCart(c Cart)
+	SaveCart(c Cart) error
 	Confirmation(token string) (Confirmation, error)
 	// ConfirmationsOf returns the user's token records.
-	ConfirmationsOf(userID string) []Confirmation
-	SaveConfirmation(c Confirmation)
-	OrderByKey(idempotencyKey string) (Order, bool)
+	ConfirmationsOf(userID string) ([]Confirmation, error)
+	SaveConfirmation(c Confirmation) error
+	// OrderByKey returns the order made with this idempotency key, or
+	// ErrNotFound.
+	OrderByKey(idempotencyKey string) (Order, error)
 	// OrderOf returns the user's order; another user's order is not found.
 	OrderOf(userID, orderID string) (Order, error)
 	// SaveOrder replaces an existing order.

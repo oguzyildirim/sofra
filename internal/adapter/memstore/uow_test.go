@@ -38,7 +38,9 @@ func TestUnitOfWorkCommits(t *testing.T) {
 			return err
 		}
 		u.WalletBalance -= domain.TL(390)
-		tx.SaveUser(u)
+		if err := tx.SaveUser(u); err != nil {
+			return err
+		}
 		return tx.AddOrder(newOrder("k1"))
 	})
 	if err != nil {
@@ -59,8 +61,12 @@ func TestUnitOfWorkRollsBackOnError(t *testing.T) {
 	err := s.Do(context.Background(), func(tx domain.Tx) error {
 		u, _ := tx.User("u_ok")
 		u.WalletBalance = 0
-		tx.SaveUser(u)
-		tx.SaveCart(domain.Cart{UserID: "u_ok"})
+		if err := tx.SaveUser(u); err != nil {
+			return err
+		}
+		if err := tx.SaveCart(domain.Cart{UserID: "u_ok"}); err != nil {
+			return err
+		}
 		if err := tx.AddOrder(newOrder("k1")); err != nil {
 			return err
 		}
@@ -92,9 +98,12 @@ func TestIdempotencyKeyIsUnique(t *testing.T) {
 		t.Errorf("%d orders, want 11 (one new)", len(orders))
 	}
 	err := s.Do(ctx, func(tx domain.Tx) error {
-		o, ok := tx.OrderByKey("nonce_1")
-		if !ok || o.ID != "ord_nonce_1" {
-			t.Errorf("OrderByKey = %+v, %v", o, ok)
+		o, err := tx.OrderByKey("nonce_1")
+		if err != nil || o.ID != "ord_nonce_1" {
+			t.Errorf("OrderByKey = %+v, %v", o, err)
+		}
+		if _, err := tx.OrderByKey("no_such_key"); !errors.Is(err, domain.ErrNotFound) {
+			t.Errorf("OrderByKey(unknown) error = %v, want ErrNotFound", err)
 		}
 		return nil
 	})
@@ -108,7 +117,7 @@ func TestConfirmationsAreStored(t *testing.T) {
 	s := fresh(t)
 	ctx := context.Background()
 	c := domain.NewConfirmation("ct_1", "n1", "u_ok", domain.ActionPlaceOrder, "p", "summary", now)
-	if err := s.Do(ctx, func(tx domain.Tx) error { tx.SaveConfirmation(c); return nil }); err != nil {
+	if err := s.Do(ctx, func(tx domain.Tx) error { return tx.SaveConfirmation(c) }); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.Confirmations().Get(ctx, "ct_1")

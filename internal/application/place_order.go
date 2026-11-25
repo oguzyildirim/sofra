@@ -125,9 +125,13 @@ func (a *Assistant) redeemOrder(ctx context.Context, t *turn, rest domain.Restau
 		// return it and create nothing. Today Check already rejects a spent
 		// token and the spend and the save commit together, so this is a
 		// backstop for a store where they could come apart.
-		if existing, ok := tx.OrderByKey(c.IdempotencyKey()); ok {
+		existing, err := tx.OrderByKey(c.IdempotencyKey())
+		if err == nil {
 			order = existing
 			return nil
+		}
+		if !errors.Is(err, domain.ErrNotFound) {
+			return fmt.Errorf("read order by key: %w", err)
 		}
 		user, err := tx.User(t.userID)
 		if err != nil {
@@ -143,10 +147,14 @@ func (a *Assistant) redeemOrder(ctx context.Context, t *turn, rest domain.Restau
 		if err := c.Spend(now); err != nil {
 			return err
 		}
-		tx.SaveConfirmation(c)
+		if err := tx.SaveConfirmation(c); err != nil {
+			return fmt.Errorf("spend confirmation: %w", err)
+		}
 
 		user.WalletBalance -= check.Plan.Wallet
-		tx.SaveUser(user)
+		if err := tx.SaveUser(user); err != nil {
+			return fmt.Errorf("save user: %w", err)
+		}
 		orderID, err := newSecret()
 		if err != nil {
 			return fmt.Errorf("new order id: %w", err)
@@ -170,7 +178,9 @@ func (a *Assistant) redeemOrder(ctx context.Context, t *turn, rest domain.Restau
 			return fmt.Errorf("read cart: %w", err)
 		}
 		if cart.ContainedIn(rest.ID, order.Items) {
-			tx.SaveCart(domain.Cart{UserID: user.ID})
+			if err := tx.SaveCart(domain.Cart{UserID: user.ID}); err != nil {
+				return fmt.Errorf("empty cart: %w", err)
+			}
 		}
 		return nil
 	})
