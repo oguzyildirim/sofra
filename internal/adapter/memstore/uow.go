@@ -79,21 +79,6 @@ func (s *Store) Snapshot() Snapshot {
 	return Snapshot{Wallets: wallets, Carts: st.carts, Orders: st.orders}
 }
 
-// Confirmations returns the token record repository.
-func (s *Store) Confirmations() domain.Confirmations { return confirmations{s} }
-
-type confirmations struct{ s *Store }
-
-func (r confirmations) Get(_ context.Context, token string) (domain.Confirmation, error) {
-	r.s.mu.RLock()
-	defer r.s.mu.RUnlock()
-	c, ok := r.s.confirms[token]
-	if !ok {
-		return domain.Confirmation{}, fmt.Errorf("confirmation: %w", domain.ErrNotFound)
-	}
-	return c, nil
-}
-
 // tx is the store seen from inside Do. The write lock is already held.
 type tx struct{ s *Store }
 

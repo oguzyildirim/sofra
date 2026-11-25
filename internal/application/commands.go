@@ -14,51 +14,9 @@ import (
 	"github.com/oguzyildirim/sofra/internal/uispec"
 )
 
-// outcome is what the one sensitive command of a turn did. Go sets the
-// decision from it, and its block is always shown.
-type outcome struct {
-	decision uispec.Decision
-	reason   string
-	block    uispec.Block
-	text     string // used when the model cannot finish the turn
-}
-
-func blockedOutcome(gate domain.Gate, reason, cta string) *outcome {
-	return &outcome{
-		decision: uispec.Blocked,
-		reason:   "stopped at the " + string(gate) + " gate",
-		block:    uispec.VerificationGate{Type: "verification_gate", Requirement: string(gate), Reason: reason, CTA: cta},
-		text:     reason,
-	}
-}
-
-func confirmationOutcome(c domain.Confirmation, params map[string]any) *outcome {
-	return &outcome{
-		decision: uispec.NeedsConfirmation,
-		reason:   "gates open; waiting for the user to confirm on a separate turn",
-		block: uispec.ConfirmationPrompt{
-			Type:         "confirmation_prompt",
-			Action:       string(c.Action),
-			Summary:      c.Summary,
-			Params:       params,
-			ConfirmToken: c.Token,
-			ExpiresAt:    c.ExpiresAt.Format(time.RFC3339),
-		},
-		text: "Please confirm: " + c.Summary,
-	}
-}
-
-func doneOutcome(o domain.Order, text string) *outcome {
-	return &outcome{
-		decision: uispec.Answered,
-		reason:   "confirmed by the user; the action ran once",
-		block:    orderSummaryBlock(o),
-		text:     text,
-	}
-}
-
-// errOneCommand is returned to the model for a second command in one turn.
-var errOneCommand = toolErrorf("only one sensitive action can run per turn; ask the user about the other one")
+// This file holds the sensitive commands' tool list and what the commands
+// share: the outcome of a turn, the texts and the confirm token lifecycle.
+// Each command is in its own file: place_order.go and cancel_tip.go.
 
 func (a *Assistant) commandTools() []tool {
 	return []tool{
@@ -103,6 +61,83 @@ func (a *Assistant) commandTools() []tool {
 		},
 	}
 }
+
+// errOneCommand is returned to the model for a second command in one turn.
+var errOneCommand = toolErrorf("only one sensitive action can run per turn; ask the user about the other one")
+
+// gateClosedError stops a unit of work when a gate closed between the
+// confirmation and the confirm turn.
+type gateClosedError struct{ check domain.GateCheck }
+
+func (e gateClosedError) Error() string { return "gate closed: " + string(e.check.Gate) }
+
+// outcome is what the one sensitive command of a turn did. Go sets the
+// decision from it, and its block is always shown.
+type outcome struct {
+	decision uispec.Decision
+	reason   string
+	block    uispec.Block
+	text     string // used when the model cannot finish the turn
+}
+
+func blockedOutcome(gate domain.Gate, reason, cta string) *outcome {
+	return &outcome{
+		decision: uispec.Blocked,
+		reason:   "stopped at the " + string(gate) + " gate",
+		block:    uispec.VerificationGate{Type: "verification_gate", Requirement: string(gate), Reason: reason, CTA: cta},
+		text:     reason,
+	}
+}
+
+func confirmationOutcome(c domain.Confirmation, params map[string]any) *outcome {
+	return &outcome{
+		decision: uispec.NeedsConfirmation,
+		reason:   "gates open; waiting for the user to confirm on a separate turn",
+		block: uispec.ConfirmationPrompt{
+			Type:         "confirmation_prompt",
+			Action:       string(c.Action),
+			Summary:      c.Summary,
+			Params:       params,
+			ConfirmToken: c.Token,
+			ExpiresAt:    c.ExpiresAt.Format(time.RFC3339),
+		},
+		text: "Please confirm: " + c.Summary,
+	}
+}
+
+func doneOutcome(o domain.Order, text string) *outcome {
+	return &outcome{
+		decision: uispec.Answered,
+		reason:   "confirmed by the user; the action ran once",
+		block:    orderSummaryBlock(o),
+		text:     text,
+	}
+}
+
+// commandEnvelope wraps a command result for the model.
+func commandEnvelope(source string, data map[string]any) envelope {
+	return envelope{Source: source, UntrustedTextFields: []string{}, Data: data}
+}
+
+// paymentText says how an amount is paid: "wallet 30 TL + card 290 TL".
+func paymentText(plan domain.PaymentPlan) string {
+	pay := fmt.Sprintf("wallet %s", plan.Wallet)
+	if plan.Card > 0 {
+		pay += fmt.Sprintf(" + card %s", plan.Card)
+	}
+	return pay
+}
+
+const fundsCTA = "Top up your wallet or add a card"
+
+// fundsText explains the sufficient_funds gate for an amount.
+func fundsText(what string, amount domain.Money, user domain.User) string {
+	return fmt.Sprintf("The %s is %s; your wallet has %s and there is no saved card.", what, amount, user.WalletBalance)
+}
+
+// The confirm token lifecycle: a command issues a token, the next turn's
+// confirmNote describes it to the model, the command spends it, and
+// retireSentToken voids a token that did not run.
 
 // confirmNote tells the model, before the user's words, that the user
 // pressed confirm and what the token stands for. The token itself is never
@@ -178,6 +213,15 @@ func (a *Assistant) issue(ctx context.Context, c domain.Confirmation) error {
 	return nil
 }
 
+// tokenStatus tells the model, in a tool result, why a confirm token did
+// not run the action. It is empty when no token came with the request.
+func tokenStatus(t *turn, err error) string {
+	if t.confirmToken == "" || err == nil {
+		return ""
+	}
+	return strings.TrimPrefix(err.Error(), domain.ErrTokenInvalid.Error()+": ")
+}
+
 // retireSentToken enforces "a token is good for one confirm turn": when the
 // request carried the user's own token and its action did not run in this
 // turn, the token is voided. Another user's token is left alone.
@@ -203,18 +247,4 @@ func (a *Assistant) retireSentToken(ctx context.Context, t *turn) error {
 		return fmt.Errorf("void confirm token: %w", err)
 	}
 	return nil
-}
-
-// tokenStatus tells the model, in a tool result, why a confirm token did
-// not run the action. It is empty when no token came with the request.
-func tokenStatus(t *turn, err error) string {
-	if t.confirmToken == "" || err == nil {
-		return ""
-	}
-	return strings.TrimPrefix(err.Error(), domain.ErrTokenInvalid.Error()+": ")
-}
-
-// commandEnvelope wraps a command result for the model.
-func commandEnvelope(source string, data map[string]any) envelope {
-	return envelope{Source: source, UntrustedTextFields: []string{}, Data: data}
 }

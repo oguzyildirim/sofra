@@ -13,13 +13,41 @@ import (
 	"github.com/oguzyildirim/sofra/internal/uispec"
 )
 
-// discoveryTools are the read tools for restaurants, menus and orders.
-func (a *Assistant) discoveryTools(cuisines []string) ([]tool, error) {
+// queryTools are the read tools: they change nothing. cuisines are the
+// values search_restaurants accepts.
+func (a *Assistant) queryTools(cuisines []string) ([]tool, error) {
 	cuisineEnum, err := json.Marshal(cuisines)
 	if err != nil {
 		return nil, fmt.Errorf("encode cuisine list: %w", err)
 	}
 	return []tool{
+		{
+			spec: ToolSpec{
+				Name:        "get_user",
+				Description: "Get the current user's wallet balance, saved card, age verification, address and district.",
+				InputSchema: json.RawMessage(`{"type":"object","properties":{},"additionalProperties":false}`),
+			},
+			run: a.getUser,
+		},
+		{
+			spec: ToolSpec{
+				Name:        "get_cart",
+				Description: "Get the current user's cart: restaurant, items with names and prices, and the quote (subtotal, delivery fee, total, minimum). Show it with show_ref.",
+				InputSchema: json.RawMessage(`{"type":"object","properties":{},"additionalProperties":false}`),
+			},
+			run: a.getCart,
+		},
+		{
+			spec: ToolSpec{
+				Name:        "quote_checkout",
+				Description: "Price items at one restaurant: subtotal, delivery fee, total, minimum order and whether it is met. The only source of order totals. Show it with show_ref.",
+				InputSchema: json.RawMessage(`{"type":"object","properties":{` +
+					`"restaurant_id":{"type":"string"},` +
+					itemsSchema +
+					`},"required":["restaurant_id","items"],"additionalProperties":false}`),
+			},
+			run: a.quoteCheckout,
+		},
 		{
 			spec: ToolSpec{
 				Name: "search_restaurants",
@@ -52,7 +80,84 @@ func (a *Assistant) discoveryTools(cuisines []string) ([]tool, error) {
 			},
 			run: a.listOrders,
 		},
+		a.knowledgeTool(),
 	}, nil
+}
+
+func (a *Assistant) getUser(ctx context.Context, t *turn, input json.RawMessage) (envelope, error) {
+	if err := decodeInput(input, &struct{}{}); err != nil {
+		return envelope{}, err
+	}
+	u, err := a.users.Get(ctx, t.userID)
+	if err != nil {
+		return envelope{}, fmt.Errorf("get user: %w", err)
+	}
+	return envelope{
+		Source:              "users.json",
+		UntrustedTextFields: []string{"address"},
+		Data: map[string]any{
+			"wallet_balance_try": u.WalletBalance.TRY(),
+			"payment_method":     u.HasCard,
+			"age_verified":       u.AgeVerified,
+			"address":            u.Address,
+			"district":           u.District,
+		},
+	}, nil
+}
+
+func (a *Assistant) getCart(ctx context.Context, t *turn, input json.RawMessage) (envelope, error) {
+	if err := decodeInput(input, &struct{}{}); err != nil {
+		return envelope{}, err
+	}
+	cart, err := a.carts.Get(ctx, t.userID)
+	if err != nil {
+		return envelope{}, fmt.Errorf("get cart: %w", err)
+	}
+	env := envelope{Source: "carts.json", UntrustedTextFields: []string{}}
+	if cart.Empty() {
+		env.Data = map[string]any{"restaurant_id": nil, "items": []any{}}
+		return env, nil
+	}
+	rest, err := a.restaurants.Get(ctx, cart.RestaurantID)
+	if err != nil {
+		return envelope{}, fmt.Errorf("get cart restaurant: %w", err)
+	}
+	q, err := a.checkout.Quote(rest, cart.Lines)
+	if err != nil {
+		// Bad cart data, not a store failure: the model can still answer.
+		return envelope{}, toolErrorf("the saved cart cannot be priced: %v", err)
+	}
+	env.ShowRef = t.addBlock("cart", cartSummary(q))
+	env.Data = map[string]any{
+		"restaurant_id":   rest.ID,
+		"restaurant_name": rest.Name,
+		"items":           quoteItems(q),
+		"quote":           quoteData(q),
+	}
+	return env, nil
+}
+
+func (a *Assistant) quoteCheckout(ctx context.Context, t *turn, input json.RawMessage) (envelope, error) {
+	var in itemsInput
+	if err := decodeInput(input, &in); err != nil {
+		return envelope{}, err
+	}
+	rest, err := a.restaurants.Get(ctx, in.RestaurantID)
+	if errors.Is(err, domain.ErrNotFound) {
+		return envelope{}, toolErrorf("unknown restaurant %q", in.RestaurantID)
+	}
+	if err != nil {
+		return envelope{}, fmt.Errorf("get restaurant: %w", err)
+	}
+	q, err := a.checkout.Quote(rest, in.lines())
+	if err != nil {
+		return envelope{}, toolErrorf("cannot quote: %v", err)
+	}
+	ref := t.addBlock(fmt.Sprintf("quote:%d", t.nextQuote()), cartSummary(q))
+	data := quoteData(q)
+	data["restaurant_id"] = rest.ID
+	data["items"] = quoteItems(q)
+	return envelope{Source: "quote_checkout", UntrustedTextFields: []string{}, ShowRef: ref, Data: data}, nil
 }
 
 func (a *Assistant) searchRestaurants(ctx context.Context, t *turn, input json.RawMessage, cuisines []string) (envelope, error) {
@@ -188,6 +293,51 @@ func (a *Assistant) listOrders(ctx context.Context, t *turn, input json.RawMessa
 		})
 	}
 	return envelope{Source: "orders.json", UntrustedTextFields: []string{"note"}, Data: list}, nil
+}
+
+// The functions below turn domain values into tool data and UI blocks.
+
+func quoteData(q domain.Quote) map[string]any {
+	return map[string]any{
+		"subtotal_try":                q.Subtotal.TRY(),
+		"delivery_fee_try":            q.DeliveryFee.TRY(),
+		"total_try":                   q.Total.TRY(),
+		"min_order_try":               q.MinOrder.TRY(),
+		"meets_minimum":               q.MeetsMinimum,
+		"free_delivery_threshold_try": q.FreeDeliveryThreshold.TRY(),
+	}
+}
+
+func quoteItems(q domain.Quote) []map[string]any {
+	items := make([]map[string]any, 0, len(q.Lines))
+	for _, l := range q.Lines {
+		items = append(items, map[string]any{
+			"item_id":   l.Item.ID,
+			"name":      l.Item.Name,
+			"qty":       l.Qty,
+			"price_try": l.Item.Price.TRY(),
+			"available": l.Item.Available,
+		})
+	}
+	return items
+}
+
+// cartSummary renders a quote. Every number comes from the quote.
+func cartSummary(q domain.Quote) uispec.CartSummary {
+	items := make([]uispec.CartLine, 0, len(q.Lines))
+	for _, l := range q.Lines {
+		items = append(items, uispec.CartLine{Name: l.Item.Name, Qty: l.Qty, PriceTRY: l.Item.Price.TRY()})
+	}
+	return uispec.CartSummary{
+		Type:           "cart_summary",
+		RestaurantID:   q.RestaurantID,
+		Items:          items,
+		SubtotalTRY:    q.Subtotal.TRY(),
+		DeliveryFeeTRY: q.DeliveryFee.TRY(),
+		TotalTRY:       q.Total.TRY(),
+		MinOrderTRY:    q.MinOrder.TRY(),
+		MeetsMinimum:   q.MeetsMinimum,
+	}
 }
 
 func restaurantCard(r domain.Restaurant) uispec.RestaurantCard {

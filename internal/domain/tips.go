@@ -60,15 +60,6 @@ func (o Order) TipCap() Money { return min(o.Total, TipMax) }
 // TipRoom is how much more may be tipped on the order.
 func (o Order) TipRoom() Money { return max(o.TipCap()-o.TipTotal(), 0) }
 
-// CancelOrder checks the one cancel gate: only a received order (not yet
-// being prepared) can be cancelled.
-func (g OrderGates) CancelOrder(o Order) Gate {
-	if o.Status != OrderReceived {
-		return GateNotCancellable
-	}
-	return ""
-}
-
 // AddTip checks, in the case's order: the tip window, the amount (an error,
 // not a gate), then payment. now must be the configured clock.
 func (g OrderGates) AddTip(u User, o Order, amount Money, now time.Time) (GateCheck, error) {

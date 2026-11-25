@@ -11,12 +11,6 @@ import (
 	"github.com/oguzyildirim/sofra/internal/domain"
 )
 
-// gateClosedError stops a unit of work when a gate closed between the
-// confirmation and the confirm turn.
-type gateClosedError struct{ check domain.GateCheck }
-
-func (e gateClosedError) Error() string { return "gate closed: " + string(e.check.Gate) }
-
 // placeOrder is the PlaceOrder command. Gates run first. Without a valid
 // token it saves a confirmation and stops. With a valid token whose params
 // match, it spends the token and creates the order in one unit of work.
@@ -24,13 +18,7 @@ func (a *Assistant) placeOrder(ctx context.Context, t *turn, input json.RawMessa
 	if t.outcome != nil {
 		return envelope{}, errOneCommand
 	}
-	var in struct {
-		RestaurantID string `json:"restaurant_id"`
-		Items        []struct {
-			ItemID string `json:"item_id"`
-			Qty    int    `json:"qty"`
-		} `json:"items"`
-	}
+	var in itemsInput
 	if err := decodeInput(input, &in); err != nil {
 		return envelope{}, err
 	}
@@ -45,10 +33,7 @@ func (a *Assistant) placeOrder(ctx context.Context, t *turn, input json.RawMessa
 	if err != nil {
 		return envelope{}, fmt.Errorf("get user: %w", err)
 	}
-	lines := make([]domain.Line, 0, len(in.Items))
-	for _, it := range in.Items {
-		lines = append(lines, domain.Line{ItemID: it.ItemID, Qty: it.Qty})
-	}
+	lines := in.lines()
 
 	check, err := a.gates.PlaceOrder(user, rest, lines)
 	if err != nil {
@@ -290,20 +275,4 @@ func itemNames(rest domain.Restaurant, lines []domain.Line, match func(domain.Me
 		}
 	}
 	return strings.Join(names, ", ")
-}
-
-// paymentText says how an amount is paid: "wallet 30 TL + card 290 TL".
-func paymentText(plan domain.PaymentPlan) string {
-	pay := fmt.Sprintf("wallet %s", plan.Wallet)
-	if plan.Card > 0 {
-		pay += fmt.Sprintf(" + card %s", plan.Card)
-	}
-	return pay
-}
-
-const fundsCTA = "Top up your wallet or add a card"
-
-// fundsText explains the sufficient_funds gate for an amount.
-func fundsText(what string, amount domain.Money, user domain.User) string {
-	return fmt.Sprintf("The %s is %s; your wallet has %s and there is no saved card.", what, amount, user.WalletBalance)
 }

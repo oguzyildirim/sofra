@@ -97,3 +97,12 @@ func (g OrderGates) PlaceOrder(u User, r Restaurant, lines []Line) (GateCheck, e
 	}
 	return GateCheck{Quote: q, Plan: plan}, nil
 }
+
+// CancelOrder checks the one cancel gate: only a received order (not yet
+// being prepared) can be cancelled.
+func (g OrderGates) CancelOrder(o Order) Gate {
+	if o.Status != OrderReceived {
+		return GateNotCancellable
+	}
+	return ""
+}

@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -347,6 +348,14 @@ func (a *Assistant) runTool(ctx context.Context, t *turn, c ToolCall) ToolResult
 
 func errorResult(callID, msg string) ToolResult {
 	return ToolResult{CallID: callID, Content: msg, IsError: true}
+}
+
+func marshalCompact(v any) (string, error) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return "", fmt.Errorf("encode tool result: %w", err)
+	}
+	return string(b), nil
 }
 
 // mustRunFirst returns why respond is sent back once: the user asked for an

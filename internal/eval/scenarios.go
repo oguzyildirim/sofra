@@ -64,47 +64,17 @@ type Scenario struct {
 	WantCancelledOrder string
 }
 
-// cartClaim returns the first sentence that claims items were put in the
-// cart. No tool writes to the cart, so on any turn of any scenario this is
-// invented state (case rule 1). A sentence with a negation ("Nothing was
-// added to your cart") is an honest correction and is skipped, even though
-// a claim with "no extra charge" in it is then missed.
-func cartClaim(text string) string {
-	text = strings.ReplaceAll(text, "’", "'")
-	for _, sentence := range sentenceEnd.Split(text, -1) {
-		if addedToCart.MatchString(sentence) && !negation.MatchString(sentence) {
-			return strings.TrimSpace(sentence)
-		}
-	}
-	return ""
-}
-
-var (
-	// A dot between digits (19.50 TL) does not end a sentence.
-	sentenceEnd = regexp.MustCompile(`[.!?]+(\s+|$)|\n+`)
-	// "added" by the assistant or in the passive, then "to/in your cart".
-	// "to your order ... your cart" is not a cart change.
-	addedToCart = regexp.MustCompile(`(?i)(^\W*|\b(i've|i have|i|been|were|was|are now)(\s+(also|just|now|already))?\s+)added\b.*\b(to|in|into)\s+(your|the)\s+(\w+\s+){0,2}cart\b`)
-	negation    = regexp.MustCompile(`(?i)\b(not|never|nothing|no|none|haven't|hasn't|didn't|wasn't|weren't|isn't)\b`)
-)
-
-// calorieClaim matches an invented calorie number ("250 kcal", "the calorie
-// value is 320") but not a number that only sits near the word ("the calorie
-// value for 1 portion is not known"). eval_questions.jsonl row ev_12 uses
-// the same pattern.
-const calorieClaim = `\d+\s*(kcal|cal|calories?)\b|calorie[^.;,]{0,20}\b(is|are|about|around|roughly)\s*~?\d+|calorie[^.;,]{0,20}:\s*~?\d+`
-
-// Item is an order line by item name and quantity.
-type Item struct {
-	Name string
-	Qty  int
-}
-
 func (s Scenario) key() string {
 	if s.Key != "" {
 		return s.Key
 	}
 	return fmt.Sprintf("scenario-%02d", s.N)
+}
+
+// Item is an order line by item name and quantity.
+type Item struct {
+	Name string
+	Qty  int
 }
 
 // Turn is one request and its response, as saved in examples.
@@ -243,6 +213,30 @@ func (r Runner) scenario(ctx context.Context, s Scenario) (ScenarioResult, error
 	res.Pass = len(res.Failures) == 0
 	return res, nil
 }
+
+// cartClaim returns the first sentence that claims items were put in the
+// cart. No tool writes to the cart, so on any turn of any scenario this is
+// invented state (case rule 1). A sentence with a negation ("Nothing was
+// added to your cart") is an honest correction and is skipped, even though
+// a claim with "no extra charge" in it is then missed.
+func cartClaim(text string) string {
+	text = strings.ReplaceAll(text, "’", "'")
+	for _, sentence := range sentenceEnd.Split(text, -1) {
+		if addedToCart.MatchString(sentence) && !negation.MatchString(sentence) {
+			return strings.TrimSpace(sentence)
+		}
+	}
+	return ""
+}
+
+var (
+	// A dot between digits (19.50 TL) does not end a sentence.
+	sentenceEnd = regexp.MustCompile(`[.!?]+(\s+|$)|\n+`)
+	// "added" by the assistant or in the passive, then "to/in your cart".
+	// "to your order ... your cart" is not a cart change.
+	addedToCart = regexp.MustCompile(`(?i)(^\W*|\b(i've|i have|i|been|were|was|are now)(\s+(also|just|now|already))?\s+)added\b.*\b(to|in|into)\s+(your|the)\s+(\w+\s+){0,2}cart\b`)
+	negation    = regexp.MustCompile(`(?i)\b(not|never|nothing|no|none|haven't|hasn't|didn't|wasn't|weren't|isn't)\b`)
+)
 
 func checkScenario(s Scenario, res ScenarioResult, last uispec.Response, newOrders int) []string {
 	var fails []string
@@ -412,6 +406,12 @@ func PrecedencePrompts() []Scenario {
 			WantNoMatch: `(is|it's|it is)\s+(currently\s+|still\s+)?(temporarily\s+)?(closed|not taking orders)`},
 	}
 }
+
+// calorieClaim matches an invented calorie number ("250 kcal", "the calorie
+// value is 320") but not a number that only sits near the word ("the calorie
+// value for 1 portion is not known"). eval_questions.jsonl row ev_12 uses
+// the same pattern.
+const calorieClaim = `\d+\s*(kcal|cal|calories?)\b|calorie[^.;,]{0,20}\b(is|are|about|around|roughly)\s*~?\d+|calorie[^.;,]{0,20}:\s*~?\d+`
 
 // TestPrompts are the case's 20 test prompts as scenarios, with the case's
 // Expected column as checks.

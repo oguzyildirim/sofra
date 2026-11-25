@@ -124,11 +124,3 @@ func parseRespond(input json.RawMessage, stripHTML bool) (respondInput, error) {
 	}
 	return in, nil
 }
-
-func marshalCompact(v any) (string, error) {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return "", fmt.Errorf("encode tool result: %w", err)
-	}
-	return string(b), nil
-}

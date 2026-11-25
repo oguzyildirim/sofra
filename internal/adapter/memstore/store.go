@@ -216,6 +216,9 @@ func (s *Store) Orders() domain.Orders { return orders{s} }
 // Carts returns the cart repository.
 func (s *Store) Carts() domain.Carts { return carts{s} }
 
+// Confirmations returns the token record repository.
+func (s *Store) Confirmations() domain.Confirmations { return confirmations{s} }
+
 type users struct{ s *Store }
 
 func (r users) Get(_ context.Context, id string) (domain.User, error) {
@@ -282,4 +285,16 @@ func (r orders) ListByUser(_ context.Context, userID string) ([]domain.Order, er
 		return nil, fmt.Errorf("orders of %q: %w", userID, domain.ErrNotFound)
 	}
 	return slices.Clone(r.s.orders[userID]), nil
+}
+
+type confirmations struct{ s *Store }
+
+func (r confirmations) Get(_ context.Context, token string) (domain.Confirmation, error) {
+	r.s.mu.RLock()
+	defer r.s.mu.RUnlock()
+	c, ok := r.s.confirms[token]
+	if !ok {
+		return domain.Confirmation{}, fmt.Errorf("confirmation: %w", domain.ErrNotFound)
+	}
+	return c, nil
 }

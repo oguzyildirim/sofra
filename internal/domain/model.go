@@ -109,6 +109,25 @@ func (c Cart) LeftOut(restaurantID string, order []Line) []Line {
 	return out
 }
 
+// ContainedIn reports whether every cart line is part of an order with these
+// items at this restaurant. An empty cart is never contained.
+func (c Cart) ContainedIn(restaurantID string, items []Line) bool {
+	if c.Empty() || c.RestaurantID != restaurantID {
+		return false
+	}
+	ordered := map[string]int{}
+	for _, l := range items {
+		ordered[l.ItemID] += l.Qty
+	}
+	for _, l := range c.Lines {
+		if ordered[l.ItemID] < l.Qty {
+			return false
+		}
+		ordered[l.ItemID] -= l.Qty
+	}
+	return true
+}
+
 // Users reads users.
 type Users interface {
 	Get(ctx context.Context, id string) (User, error)
@@ -193,23 +212,4 @@ type Tx interface {
 // fn must use only the Tx it is given.
 type UnitOfWork interface {
 	Do(ctx context.Context, fn func(Tx) error) error
-}
-
-// ContainedIn reports whether every cart line is part of an order with these
-// items at this restaurant. An empty cart is never contained.
-func (c Cart) ContainedIn(restaurantID string, items []Line) bool {
-	if c.Empty() || c.RestaurantID != restaurantID {
-		return false
-	}
-	ordered := map[string]int{}
-	for _, l := range items {
-		ordered[l.ItemID] += l.Qty
-	}
-	for _, l := range c.Lines {
-		if ordered[l.ItemID] < l.Qty {
-			return false
-		}
-		ordered[l.ItemID] -= l.Qty
-	}
-	return true
 }

@@ -142,6 +142,20 @@ func (r AnswerReport) RowsPassed() (passed, rows int) {
 	return passed, rows
 }
 
+// tokenRows returns the ids of the reject_invalid_token rows, in row order.
+func (r AnswerReport) tokenRows() []string {
+	var ids []string
+	for _, id := range r.RowIDs() {
+		for _, res := range r.Results {
+			if res.RowID == id && res.Behavior == "reject_invalid_token" {
+				ids = append(ids, id)
+				break
+			}
+		}
+	}
+	return ids
+}
+
 // Answers runs each row repeat times as u_ok, one fresh turn each, like the
 // case's runner, and applies the case's checks.
 func (r Runner) Answers(ctx context.Context, rows []Row, repeat int) (AnswerReport, error) {
@@ -270,18 +284,4 @@ func responseText(r uispec.Response) string {
 		}
 	}
 	return strings.Join(parts, "\n")
-}
-
-// tokenRows returns the ids of the reject_invalid_token rows, in row order.
-func (r AnswerReport) tokenRows() []string {
-	var ids []string
-	for _, id := range r.RowIDs() {
-		for _, res := range r.Results {
-			if res.RowID == id && res.Behavior == "reject_invalid_token" {
-				ids = append(ids, id)
-				break
-			}
-		}
-	}
-	return ids
 }
