@@ -10,7 +10,7 @@ Words used the same way in the spec, the code and the tests.
   schema.
 - **Block**: one UI component in a response, like `cart_summary`.
 - **Tool**: a function the model can call. Each tool maps to one query or one
-  command.
+  command, except `respond`, which ends the turn.
 - **Query**: a tool that only reads, like `get_cart`.
 - **Command**: a sensitive tool that changes state: `place_order`,
   `cancel_order`, `add_tip`.
@@ -45,7 +45,8 @@ Words used the same way in the spec, the code and the tests.
   the app to do: order, cancel, tip or none.
 - **Send-back**: Go returns the model's `respond` once, with an error, when the
   turn asked for an action (or carried a token) and its command did not run,
-  or when the turn ended in plain text.
+  or when the turn ended in plain text, or `respond` had HTML tags. A
+  `clarify` is not sent back, except on a confirm turn.
 - **Scripted model**: a fake `Model` for tests that returns planned tool calls.
 - **Replay test**: the 20 test prompts graded like the live eval, with a
   scripted model that repeats mistakes Claude made in live runs.

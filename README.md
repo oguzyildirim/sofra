@@ -250,6 +250,28 @@ input is the same each call: the system prompt and the tool definitions, about
 only after the model finishes, because a partial document could show a card
 that later fails validation.
 
+## How I used AI tools
+
+I used Claude Code throughout. The setup is committed in `.claude/`, so you
+can see how I kept it in check:
+
+- **Spec first:** `SPEC.md`, `assumptions.md` and `GLOSSARY.md` came before
+  the code. I then built in milestones (M1–M8), in small reviewable commits.
+- **Rules** (`.claude/rules/`): safety lives in Go, never in the prompt; money
+  comes only from `quote_checkout`; no commit or push without my yes; an
+  assumption changes only after I agree to the wording.
+- **Hooks** (`.claude/hooks/`): any command that could use the API key asks me
+  first, even in auto mode (`guard-api-key.sh`, with its own tests). Edits to
+  `.env` files and destructive git commands are blocked. Go files are
+  formatted after every edit.
+- **Checks:** a `precommit` skill (format, vet, race tests, secret scan), a
+  `live-eval` skill that asks for approval with a cost estimate, and
+  read-only agents that check docs against code and review the project
+  against the case.
+- **Not trusting the output:** the tests use a scripted model, so they never
+  depend on Claude. I read every live failure; the ones Go could prevent
+  became replay tests.
+
 ## Known limits
 
 - The send-back depends on the model's own `asks_for` for requests without a

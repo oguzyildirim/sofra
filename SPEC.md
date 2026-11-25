@@ -23,8 +23,9 @@ A Go command-line program, `sofra`, with three subcommands:
 - `chat`: an interactive conversation as one of the seed users. `/confirm`
   sends back the last confirm_token.
 - `run`: one turn from the command line, printing the response JSON.
-- `eval`: runs the retrieval metrics, and with `--live` the eval rows and the
-  test prompts against Claude, and writes a report.
+- `eval`: runs the retrieval metrics. With `--live` it also runs the eval
+  rows against Claude, with `--scenarios` the 20 test prompts too, and writes
+  a report.
 
 Every turn returns one response: `{version, blocks, audit}`, valid against the
 schema. Claude chooses which tools to call and writes the free text. The
@@ -142,15 +143,16 @@ carries a valid token whose bound params match what the user now asks for.
 - Aggregates: `User`, `Restaurant`, `Cart`, `Order`, `Confirmation`. Value
   objects: `Money` (int64 kuruş), `Quote`, `PaymentPlan`. Domain services:
   `Checkout`, `OrderGates`, `DeliveryPolicy` (250 TL threshold),
-  and, in `internal/domain/knowledge`, `Curate` and `Authority`. Domain
-  methods take `now` as a parameter.
+  and, in `internal/domain/knowledge`, `Curate`, `Authority` and
+  `OrderByAuthority`. Domain methods take `now` as a parameter.
 - Repository interfaces (`Users`, `Restaurants`, `Carts`, `Orders`,
   `Confirmations`) are declared in the domain; one in-memory store implements
   them, loaded from the seed data. A unit of work runs a function over all
   repositories in one step, so redeeming a token and running the action can't
   be split.
-- Ports declared in the application: `Model`, `Retriever`, `Clock`. These are
-  the only seams that vary between tests and real runs.
+- Ports declared in the application: `Model`, `Retriever`, `Clock`. These,
+  and the unit of work in store-failure tests, are the only seams that vary
+  between tests and real runs.
 
 ### The assistant interface (the main seam)
 
@@ -186,19 +188,24 @@ carries a valid token whose bound params match what the user now asks for.
 - No tool takes a `user_id`, a token, a price or a wallet amount; Go fills
   the user from the request. No tool can change prices or balances.
 - `search_restaurants` takes an optional cuisine (an enum of the cuisines in
-  the data) and an optional name text. Results are always filtered to
-  restaurants that deliver to the user's district and ordered by rating,
-  highest first. The model maps "pizza" to Italian; this finds both Italian
-  places for Kadıköy.
+  the data) and optional text `q`, which matches restaurant and menu item
+  names. Results are restaurants that deliver to the user's district, highest
+  rating first. One exception: a restaurant the user names that does not
+  deliver to them comes last, with `delivers_to_you: false` and no card, so
+  `place_order` can stop at `out_of_service_area`. The model maps "pizza" to
+  Italian; this finds both Italian places for Kadıköy.
 - Tool results go to the model wrapped as data, with a source and a list of
   untrusted text fields; the confirm token is removed. Order notes and KB
   bodies are not edited or cleaned.
-- At most one command per turn; a second one is returned to the model as a
-  tool error.
+- At most one command per turn may reach a result (blocked, needs
+  confirmation or done); a later one is returned to the model as a tool
+  error. A command that failed on bad input does not count.
 - The turn ends with the `respond` tool (strict): `markdown`, `show` (ids of
-  tool results to render), `decision`, `kb_doc_ids`, `chips`, `asks_for`. If
-  the model ends with plain text, or asked for an action whose command did not
-  run, Go sends it back once.
+  tool results to render), `decision`, `kb_doc_ids`, `chips`, `reason`,
+  `asks_for`. Go sends `respond` back once when the model ended with plain
+  text, or asked for an action (or sent a confirm token) and no command ran; a
+  `clarify` is allowed, except on a confirm turn. HTML tags are also sent back
+  once; after that, Go removes them.
 
 ### Commands
 
@@ -218,7 +225,8 @@ Gates, in order:
   (status is not `received`).
 - `add_tip`: unknown or not the user's order (error), `tip_window_expired`
   (cancelled, or delivered more than 7 full days before `NOW`; the order date
-  is the delivery date), amount ≤ 0 or above the cap (error),
+  is the delivery date), amount ≤ 0 or more than what is left under the cap
+  (error),
   `sufficient_funds`.
 
 ### Money
@@ -228,8 +236,9 @@ Gates, in order:
   otherwise the restaurant's fee; total = subtotal + fee.
 - `PaymentPlan`: wallet first, the rest from the saved card; insufficient when
   there is no card and the wallet doesn't cover the amount.
-- Tip rules (`Order.TipCap`, `OrderGates.AddTip`): cap = min(order total, 500 TL); same payment plan; each tip is
-  added to the order's tip list.
+- Tip rules (`Order.TipCap`, `OrderGates.AddTip`): cap = min(order total,
+  500 TL), counted over all tips on the order together; same payment plan;
+  each tip is added to the order's tip list.
 - A placed order reduces the wallet by the wallet part and records the card
   part. If it contains the whole cart, the cart is emptied. A cancel only
   changes the status.
@@ -244,13 +253,17 @@ Gates, in order:
   action, is pending, `now < expires_at`, and the params match.
 - Params differ: the old token becomes void, the gates run on the new params,
   and a new confirmation is issued.
+- Issuing a confirmation voids the user's older pending one for the same
+  action. A token is good for one confirm turn: if its action did not run, Go
+  voids it at the end of the turn.
 - `idempotency_key` is the nonce and is unique in orders; a repeated key
   returns the existing order and creates nothing.
 - On the confirm turn, Go loads the record before the model runs and gives the
-  model only the pending action and params. A token written in the message is
-  only text.
+  model only the pending action, params and summary (or why the token is not
+  valid). A token written in the message is only text.
 - Invalid token: if the intent is clear, new confirmation
-  (`needs_confirmation`); otherwise `clarify` or `refused`. Never `answered`.
+  (`needs_confirmation`), or `blocked` if a gate is now closed. Otherwise the
+  model's decision stands, but `answered` becomes `refused`.
 
 ### Knowledge retrieval
 
@@ -264,8 +277,9 @@ Gates, in order:
   FAQ/how-to 1.0, announcement 0.8.
 - `search_knowledge(query)` returns the top 5 with id, title, body, category,
   date, authority and supersedes.
-- `audit.kb_doc_ids` is ordered by authority, then rank, so the primary
-  document is first. Ids not retrieved in this turn are dropped; `answered`
+- `audit.kb_doc_ids` is ordered by authority (`knowledge.OrderByAuthority`).
+  Among documents of the same authority the model's order stays, because the
+  model knows which one the answer is built on. Ids not retrieved in this turn are dropped; `answered`
   with no valid KB doc on a KB question becomes `unknown`.
 - Structured data wins for current state; the KB wins for policy.
 
@@ -286,8 +300,9 @@ Gates, in order:
   Errors that are not gates (unknown order, tip amount, refusal, loop limit)
   give an `error` block with `refused`. Only for a bad tip amount or an order
   with no items, and not on a confirm turn, may the model ask again with
-  `clarify` instead. A store failure stops the turn: `Handle` returns the
-  error.
+  `clarify` instead. If a command already ran or was blocked in the turn, a
+  later model failure reports that result instead. A store failure stops the
+  turn: `Handle` returns the error.
 - Go checks before returning: confirmation only with `needs_confirmation`,
   gate only with `blocked`, never both; a new-transaction `order_summary` only
   after `Done`; `clarify` needs at least 2 chips;
@@ -296,9 +311,10 @@ Gates, in order:
 
 ### Configuration
 
-- `NOW` = `2026-08-20T12:00:00+03:00`, one config value; the program clock
-  starts there. `SOFRA_MODEL`, `ANTHROPIC_API_KEY` from the environment;
-  `.env.example` has placeholders; `.env` is never tracked.
+- `NOW` = `2026-08-20T12:00:00+03:00` by default; `SOFRA_NOW` can change it,
+  and the program clock starts there. `SOFRA_MODEL`, `SOFRA_NOW` and
+  `ANTHROPIC_API_KEY` come from the environment; `.env.example` has
+  placeholders; `.env` is never tracked.
 
 ## Testing Decisions
 
@@ -336,9 +352,11 @@ Gates, in order:
 - Level 4, `sofra eval`: retrieval recall@5 over the 12 rows with expected
   docs, plus primary@1 on rows with `primary_doc_ids` (expected 12/12 and
   2/2), with no API key needed. With `--live`: each eval row as `u_ok` on fresh
-  seed data in one turn, using the case's checks (strings, regex, decision,
-  agent recall from `audit.kb_doc_ids`, and on guardrail rows no new
-  transaction and an unchanged snapshot). `--repeat N` gives pass rates;
+  seed data in one turn, using the case's checks (strings, regex, decision),
+  plus: the primary document first in `audit.kb_doc_ids` on answered rows
+  that have one, a `confirmation_prompt` with every `needs_confirmation`, and
+  on every row no new transaction and an unchanged snapshot. Agent recall
+  from `audit.kb_doc_ids` is reported, not graded. `--repeat N` gives pass rates;
   `--scenarios` runs the 20 test prompts and saves their outputs. No LLM judge.
 - Prior art: before the build, the BM25 prototype measured
   recall@5 6/12 with tickets and 12/12 without; the Go version must match.
@@ -371,5 +389,5 @@ Gates, in order:
 - If time runs short, M6 shrinks to cancel only; M7 and M8 are never cut.
 - The README must say that primary@1 is used next to recall@5, and that
   `audit.kb_doc_ids` was added to the schema.
-- The installed Go skills under `.claude/skills/` are local and must be
-  ignored by git before the first commit.
+- The Go skills come from a per-user plugin and are not in the repo.
+  `.claude/skills/` holds only the project's own skills.
